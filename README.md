@@ -9,6 +9,7 @@ A monorepo of small tools for everyday developer work.
 | Tool | Description |
 | --- | --- |
 | [Release Merger](Tools/release-merger) | macOS desktop app that merges a list of branches into a release branch, pausing on conflicts. |
+| [Azure Review Desk](Tools/AzureExtentions) | Chrome and Firefox extension to search, review and complete Azure DevOps pull requests. |
 
 ## Layout
 
