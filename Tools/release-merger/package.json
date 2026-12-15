@@ -1,6 +1,6 @@
 {
   "name": "release-merger",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Merge a list of branches into a release branch, pausing on conflicts.",
   "main": "main.js",
   "scripts": {
