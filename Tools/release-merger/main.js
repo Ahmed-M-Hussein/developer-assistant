@@ -5,7 +5,7 @@ const path = require('path');
 const { execFile, spawn } = require('child_process');
 
 // Apps launched from Finder get a minimal PATH; make sure git and `code` are found.
-process.env.PATH = [process.env.PATH, '/usr/local/bin', '/opt/homebrew/bin', '/usr/bin'].join(':');
+if (process.platform !== 'win32') process.env.PATH = [process.env.PATH, '/usr/local/bin', '/opt/homebrew/bin', '/usr/bin'].join(':');
 
 let win;
 // ponytail: single in-memory run, one merge at a time. Fine for a desktop tool.
@@ -36,7 +36,10 @@ async function unmergedFiles(repo) {
 }
 
 function openInVSCode(repo, files) {
-  const child = spawn('code', [repo, ...files.map((f) => path.join(repo, f))], { detached: true, stdio: 'ignore' });
+  const args = [repo, ...files.map((f) => path.join(repo, f))];
+  // On Windows `code` is a .cmd shim, which needs cmd.exe to run.
+  const [cmd, pre] = process.platform === 'win32' ? ['cmd.exe', ['/c', 'code']] : ['code', []];
+  const child = spawn(cmd, [...pre, ...args], { detached: true, stdio: 'ignore', windowsHide: true });
   child.on('error', () => log('Could not launch VS Code ("code" command not found). Install it from VS Code: Shell Command → Install "code".', 'warn'));
   child.unref();
 }
