@@ -3,53 +3,317 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Developer Assistant</title>
+  <title>Developer Assistant — small tools for everyday developer work</title>
+  <meta name="description" content="Developer Assistant is an open monorepo of focused developer tools. Start with Release Merger: merge a queue of branches into a release branch, pausing on conflicts.">
   <link rel="icon" href="Tools/release-merger/build/icon.svg">
   <style>
     :root {
       color-scheme: dark;
-      --canvas: #15131b; --surface: #201d28; --line: #352f41;
-      --text: #f3eef9; --muted: #bcb2ca; --accent: #c3afff; --accent-soft: #302447;
-      --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --bg: #0c0b11;
+      --bg-2: #13111a;
+      --card: #17151f;
+      --card-2: #1e1b28;
+      --line: #2a2636;
+      --line-2: #3a344a;
+      --text: #f4f1fa;
+      --muted: #a9a1b8;
+      --dim: #7d7590;
+      --violet: #a594ff;
+      --teal: #4fd6c9;
+      --amber: #ffcf8a;
+      --rose: #ff9fb0;
+      --grad: linear-gradient(120deg, #a594ff 0%, #7fb4ff 45%, #4fd6c9 100%);
+      --font: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Inter, sans-serif;
+      --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
     }
     @media (prefers-color-scheme: light) {
       :root {
         color-scheme: light;
-        --canvas: #f8f6fb; --surface: #fff; --line: #ded6e8;
-        --text: #241a34; --muted: #5d506e; --accent: #5b32a5; --accent-soft: #eae0fa;
+        --bg: #fbfaff; --bg-2: #f3f0fa; --card: #ffffff; --card-2: #f6f3fc;
+        --line: #e6e0f0; --line-2: #d3c9e3;
+        --text: #1b1528; --muted: #5a5069; --dim: #7a6f8b;
+        --violet: #5a3fd1; --teal: #127a71; --amber: #8a5300; --rose: #a3324a;
+        --grad: linear-gradient(120deg, #5a3fd1 0%, #3b6fd6 50%, #127a71 100%);
       }
     }
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--canvas); color: var(--text); font: 16px/1.5 var(--font); }
-    main { max-width: 960px; margin: 0 auto; padding: 64px 24px; }
-    h1 { margin: 0 0 8px; font-size: 2rem; }
-    header p { margin: 0 0 40px; color: var(--muted); }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; padding: 0; list-style: none; }
-    .card { display: flex; flex-direction: column; gap: 12px; height: 100%; padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: inherit; text-decoration: none; }
-    code { padding: 8px 10px; border-radius: 8px; background: var(--canvas); font-size: .85rem; overflow-x: auto; white-space: nowrap; }
-    .card img { width: 48px; height: 48px; }
-    .card h2 { margin: 0; font-size: 1.15rem; }
-    .card p { margin: 0; color: var(--muted); flex: 1; }
-    .tag { align-self: flex-start; padding: 2px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: .8rem; }
+    html { scroll-behavior: smooth; }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font: 17px/1.6 var(--font); -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; }
+    :focus-visible { outline: 2px solid var(--violet); outline-offset: 3px; border-radius: 6px; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 28px; }
+    .skip { position: absolute; left: -999px; }
+    .skip:focus { left: 16px; top: 16px; padding: 8px 14px; background: var(--card); border-radius: 8px; z-index: 10; }
+
+    /* Nav */
+    nav { position: sticky; top: 0; z-index: 5; backdrop-filter: blur(14px); background: color-mix(in srgb, var(--bg) 78%, transparent); border-bottom: 1px solid var(--line); }
+    nav .wrap { display: flex; align-items: center; gap: 28px; height: 64px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; text-decoration: none; letter-spacing: -.01em; }
+    .brand img { width: 28px; height: 28px; }
+    nav ul { display: flex; gap: 24px; margin: 0 0 0 auto; padding: 0; list-style: none; font-size: .92rem; }
+    nav ul a { color: var(--muted); text-decoration: none; }
+    nav ul a:hover { color: var(--text); }
+    @media (max-width: 640px) { nav ul li:not(:last-child) { display: none; } }
+
+    /* Buttons */
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 12px; font-weight: 600; font-size: .95rem; text-decoration: none; border: 1px solid var(--line-2); background: var(--card); transition: transform .15s, border-color .15s; }
+    .btn:hover { transform: translateY(-1px); border-color: var(--violet); }
+    .btn.primary { background: var(--text); color: var(--bg); border-color: transparent; }
+    .btn svg { width: 18px; height: 18px; }
+
+    /* Hero */
+    .hero { position: relative; overflow: hidden; padding: 120px 0 96px; text-align: center; }
+    .hero::before {
+      content: ''; position: absolute; inset: -40% -10% auto; height: 760px; z-index: -1;
+      background: radial-gradient(closest-side at 30% 50%, color-mix(in srgb, var(--violet) 32%, transparent), transparent),
+                  radial-gradient(closest-side at 70% 45%, color-mix(in srgb, var(--teal) 22%, transparent), transparent);
+      filter: blur(20px);
+    }
+    .hero::after {
+      content: ''; position: absolute; inset: 0; z-index: -1;
+      background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+      background-size: 56px 56px; opacity: .35;
+      mask-image: radial-gradient(ellipse at 50% 30%, #000 20%, transparent 70%);
+    }
+    .eyebrow { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border: 1px solid var(--line-2); border-radius: 999px; font-size: .82rem; color: var(--muted); background: color-mix(in srgb, var(--card) 70%, transparent); }
+    .eyebrow b { width: 7px; height: 7px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 12px var(--teal); }
+    h1 { margin: 26px auto 22px; max-width: 880px; font-size: clamp(2.6rem, 6.4vw, 4.6rem); line-height: 1.04; letter-spacing: -.035em; font-weight: 720; }
+    .grad { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .lede { margin: 0 auto 38px; max-width: 640px; font-size: 1.18rem; color: var(--muted); }
+    .cta { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; }
+
+    /* Sections */
+    section { padding: 96px 0; border-top: 1px solid var(--line); }
+    .kicker { font: 600 .78rem var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--violet); margin: 0 0 14px; }
+    h2 { margin: 0 0 16px; font-size: clamp(1.9rem, 4vw, 2.7rem); line-height: 1.12; letter-spacing: -.025em; font-weight: 700; }
+    .sub { margin: 0 0 52px; max-width: 640px; color: var(--muted); font-size: 1.08rem; }
+
+    /* Principles */
+    .pillars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    @media (max-width: 860px) { .pillars { grid-template-columns: 1fr; } }
+    .pillar { padding: 28px; border: 1px solid var(--line); border-radius: 18px; background: linear-gradient(180deg, var(--card), var(--bg-2)); }
+    .pillar .ic { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 18px; border-radius: 12px; background: var(--card-2); border: 1px solid var(--line-2); color: var(--violet); }
+    .pillar .ic svg { width: 22px; height: 22px; }
+    .pillar h3 { margin: 0 0 8px; font-size: 1.1rem; letter-spacing: -.01em; }
+    .pillar p { margin: 0; color: var(--muted); font-size: .97rem; }
+
+    /* Tool feature */
+    .tool { display: grid; grid-template-columns: 1fr 1.05fr; gap: 56px; align-items: center; padding: 44px; border: 1px solid var(--line); border-radius: 26px; background: radial-gradient(120% 100% at 0% 0%, color-mix(in srgb, var(--violet) 10%, transparent), transparent 60%), var(--card); }
+    @media (max-width: 920px) { .tool { grid-template-columns: 1fr; padding: 28px; gap: 36px; } }
+    .tool-head { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+    .tool-head img { width: 56px; height: 56px; filter: drop-shadow(0 8px 24px color-mix(in srgb, var(--violet) 40%, transparent)); }
+    .tool-head h3 { margin: 0; font-size: 1.6rem; letter-spacing: -.02em; }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+    .tag { padding: 2px 10px; border-radius: 999px; font-size: .76rem; color: var(--muted); border: 1px solid var(--line-2); }
+    .tool > div > p { color: var(--muted); margin: 0 0 22px; }
+    .checks { margin: 0 0 28px; padding: 0; list-style: none; display: grid; gap: 10px; }
+    .checks li { display: flex; gap: 10px; font-size: .97rem; }
+    .checks svg { flex: none; width: 20px; height: 20px; margin-top: 3px; color: var(--teal); }
+
+    /* Mock window */
+    .window { border: 1px solid var(--line-2); border-radius: 16px; overflow: hidden; background: var(--bg-2); box-shadow: 0 40px 80px -30px #0008, 0 0 0 1px #ffffff05 inset; }
+    .bar { display: flex; align-items: center; gap: 7px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--card-2); }
+    .bar i { width: 11px; height: 11px; border-radius: 50%; background: var(--line-2); }
+    .bar span { margin-left: 10px; font: .78rem var(--mono); color: var(--dim); }
+    .steps { margin: 0; padding: 18px; list-style: none; display: grid; gap: 8px; font: .86rem var(--mono); }
+    .steps li { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); }
+    .steps .dot { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+    .steps .st { margin-left: auto; font-size: .74rem; padding: 2px 8px; border-radius: 6px; }
+    .ok .dot { background: var(--teal); } .ok .st { color: var(--teal); background: color-mix(in srgb, var(--teal) 14%, transparent); }
+    .cf { border-color: color-mix(in srgb, var(--amber) 45%, transparent) !important; }
+    .cf .dot { background: var(--amber); box-shadow: 0 0 10px var(--amber); } .cf .st { color: var(--amber); background: color-mix(in srgb, var(--amber) 14%, transparent); }
+    .pd { opacity: .55; } .pd .dot { border: 1.5px solid var(--dim); } .pd .st { color: var(--dim); }
+    .conflict { margin: 0 18px 18px; padding: 14px; border-radius: 10px; font: .8rem/1.7 var(--mono); color: var(--muted); background: color-mix(in srgb, var(--amber) 7%, var(--card)); border: 1px dashed color-mix(in srgb, var(--amber) 40%, transparent); }
+    .conflict b { color: var(--amber); font-weight: 600; }
+
+    /* Flow */
+    .flow { counter-reset: s; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin: 0; padding: 0; list-style: none; }
+    @media (max-width: 860px) { .flow { grid-template-columns: 1fr 1fr; gap: 28px 0; } }
+    @media (max-width: 520px) { .flow { grid-template-columns: 1fr; } }
+    .flow li { counter-increment: s; position: relative; padding: 0 22px 0 0; }
+    .flow li::before { content: '0' counter(s); display: block; margin-bottom: 14px; font: 600 .82rem var(--mono); color: var(--violet); }
+    .flow li::after { content: ''; position: absolute; top: 8px; left: 34px; right: 22px; height: 1px; background: linear-gradient(90deg, var(--line-2), transparent); }
+    .flow h3 { margin: 0 0 6px; font-size: 1.05rem; }
+    .flow p { margin: 0; color: var(--muted); font-size: .94rem; }
+    code { font: .88em var(--mono); }
+    .flow code { font: .85em var(--mono); color: var(--text); }
+
+    /* Structure + start */
+    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+    @media (max-width: 860px) { .split { grid-template-columns: 1fr; } }
+    .split > *, .tool > *, .pillars > * { min-width: 0; }
+    .panel { padding: 30px; border: 1px solid var(--line); border-radius: 20px; background: var(--card); }
+    .panel h3 { margin: 0 0 6px; font-size: 1.15rem; }
+    .panel > p { margin: 0 0 20px; color: var(--muted); font-size: .96rem; }
+    pre { margin: 0; padding: 18px 20px; border-radius: 12px; background: var(--bg-2); border: 1px solid var(--line); overflow-x: auto; font: .86rem/1.8 var(--mono); color: var(--muted); }
+    pre .c { color: var(--dim); } pre .h { color: var(--text); } pre .p { color: var(--teal); user-select: none; }
+    .soon { margin-top: 18px; display: flex; align-items: center; gap: 14px; padding: 22px 26px; border: 1px dashed var(--line-2); border-radius: 18px; color: var(--muted); font-size: .96rem; }
+    .soon svg { flex: none; width: 22px; height: 22px; color: var(--violet); }
+
+    footer { padding: 40px 0 56px; border-top: 1px solid var(--line); color: var(--dim); font-size: .9rem; }
+    footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
   </style>
 </head>
 <body>
-  <main>
-    <header>
-      <h1>Developer Assistant</h1>
-      <p>A catalog of small tools for everyday developer work.</p>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-gh" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .5a11.5 11.5 0 0 0-3.64 22.4c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.56-.29-5.25-1.28-5.25-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.4-5.27 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.2 4.2L19 7"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-focus" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></g></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M12 3 5 6v5c0 4.5 3 8.5 7 10 4-1.5 7-5.5 7-10V6Z M9 12l2 2 4-4"/></symbol>
+    <symbol id="i-stack" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="m12 3 9 5-9 5-9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 5v14M5 12h14"/></symbol>
+  </svg>
+
+  <nav aria-label="Main">
+    <div class="wrap">
+      <a class="brand" href="#top"><img src="Tools/release-merger/build/icon.svg" alt="">Developer Assistant</a>
+      <ul>
+        <li><a href="#why">Why</a></li>
+        <li><a href="#tools">Tools</a></li>
+        <li><a href="#start">Get started</a></li>
+        <li><a href="https://github.com/Ahmed-M-Hussein/developer-assistant">GitHub</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <main id="main">
+    <header class="hero" id="top">
+      <div class="wrap">
+        <span class="eyebrow"><b></b>Open-source developer toolkit</span>
+        <h1>Small tools for the <span class="grad">tedious parts</span> of shipping software.</h1>
+        <p class="lede">Developer Assistant is a monorepo of focused, local-first tools that take over the repetitive, error-prone chores around a release, so you can spend your time on the code.</p>
+        <div class="cta">
+          <a class="btn primary" href="#tools">Explore the tools <svg><use href="#i-arrow"/></svg></a>
+          <a class="btn" href="https://github.com/Ahmed-M-Hussein/developer-assistant"><svg><use href="#i-gh"/></svg>View on GitHub</a>
+        </div>
+      </div>
     </header>
-    <ul class="grid">
-      <li>
-        <article class="card">
-          <img src="Tools/release-merger/build/icon.svg" alt="">
-          <h2>Release Merger</h2>
-          <p>Merge a list of branches into a release branch, pausing on conflicts so you can resolve them.</p>
-          <code>npm install &amp;&amp; npm run release-merger</code>
-          <span class="tag">macOS desktop app &middot; Tools/release-merger</span>
+
+    <section id="why">
+      <div class="wrap">
+        <p class="kicker">What this repo is</p>
+        <h2>One home for the tools a team keeps rewriting.</h2>
+        <p class="sub">Every team has scripts for release day: merging branches, checking state, cleaning up. This repo turns them into polished tools that live side by side, share one setup, and are listed on this page.</p>
+        <div class="pillars">
+          <article class="pillar">
+            <div class="ic"><svg><use href="#i-focus"/></svg></div>
+            <h3>Focused</h3>
+            <p>Each tool does one job end to end, with a clear interface instead of a pile of flags.</p>
+          </article>
+          <article class="pillar">
+            <div class="ic"><svg><use href="#i-shield"/></svg></div>
+            <h3>Local and safe</h3>
+            <p>Tools run on your machine against your own repositories. Nothing is uploaded, and risky steps stop for you.</p>
+          </article>
+          <article class="pillar">
+            <div class="ic"><svg><use href="#i-stack"/></svg></div>
+            <h3>One monorepo</h3>
+            <p>Every tool lives in <code>Tools/</code> as an npm workspace. Install once at the root and run any of them.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="tools">
+      <div class="wrap">
+        <p class="kicker">Tools catalog</p>
+        <h2>Available tools</h2>
+        <p class="sub">The catalog grows as new tools land in the repo.</p>
+
+        <article class="tool">
+          <div>
+            <div class="tool-head">
+              <img src="Tools/release-merger/build/icon.svg" alt="">
+              <div>
+                <h3>Release Merger</h3>
+                <div class="tags"><span class="tag">macOS desktop app</span><span class="tag">Electron</span><span class="tag">git</span></div>
+              </div>
+            </div>
+            <p>Build a release branch from a queue of feature branches in one run. Release Merger merges them in order and stops on the first conflict so you can resolve it, then picks up where it left off.</p>
+            <ul class="checks">
+              <li><svg><use href="#i-check"/></svg><span>Browse the repository's branches or paste a whole list</span></li>
+              <li><svg><use href="#i-check"/></svg><span>Refuses to start on a dirty working tree, and can fetch all remotes first</span></li>
+              <li><svg><use href="#i-check"/></svg><span>Merges each branch with <code>--no-ff</code>, keeping history readable</span></li>
+              <li><svg><use href="#i-check"/></svg><span>On conflict: open files in VS Code, then continue, skip the branch or stop the run</span></li>
+            </ul>
+            <a class="btn" href="https://github.com/Ahmed-M-Hussein/developer-assistant/tree/main/Tools/release-merger">View source <svg><use href="#i-arrow"/></svg></a>
+          </div>
+
+          <div class="window" role="img" aria-label="Example run: two branches merged, the third paused on a conflict in checkout.ts, one branch waiting.">
+            <div class="bar"><i></i><i></i><i></i><span>release/2.4.0</span></div>
+            <ol class="steps">
+              <li class="ok"><span class="dot"></span>feature/payments<span class="st">merged</span></li>
+              <li class="ok"><span class="dot"></span>feature/notifications<span class="st">merged</span></li>
+              <li class="cf"><span class="dot"></span>fix/checkout<span class="st">conflict</span></li>
+              <li class="pd"><span class="dot"></span>feature/onboarding<span class="st">pending</span></li>
+            </ol>
+            <div class="conflict"><b>Paused</b> · 1 file with conflicts<br>src/checkout.ts<br>Resolve, then continue the run.</div>
+          </div>
         </article>
-      </li>
-    </ul>
+
+        <div class="soon"><svg><use href="#i-plus"/></svg>More tools are on the way. Each one gets a folder in <code>Tools/</code> and a card here.</div>
+      </div>
+    </section>
+
+    <section id="how">
+      <div class="wrap">
+        <p class="kicker">How Release Merger works</p>
+        <h2>From branch list to release branch.</h2>
+        <p class="sub">A predictable run that you can stop at any point.</p>
+        <ol class="flow">
+          <li><h3>Choose</h3><p>Pick a repository, name the release branch and queue the branches to merge.</p></li>
+          <li><h3>Prepare</h3><p>It checks the working tree is clean, optionally fetches every remote, verifies each branch exists and checks out the release branch.</p></li>
+          <li><h3>Merge</h3><p>Branches merge one by one with <code>git merge --no-ff</code>, in the order you set.</p></li>
+          <li><h3>Resolve</h3><p>On a conflict the run pauses. Fix the files, then continue, skip or stop.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="start">
+      <div class="wrap">
+        <p class="kicker">Get started</p>
+        <h2>Run it locally.</h2>
+        <p class="sub">You need Node.js and git. Release Merger currently targets macOS.</p>
+        <div class="split">
+          <div class="panel">
+            <h3>Install and run</h3>
+            <p>Clone once, install at the root, then start any tool by name.</p>
+<pre><span class="p">$ </span><span class="h">git clone https://github.com/Ahmed-M-Hussein/developer-assistant.git</span>
+<span class="p">$ </span><span class="h">cd developer-assistant</span>
+<span class="p">$ </span><span class="h">npm install</span>
+<span class="p">$ </span><span class="h">npm run release-merger</span>
+<span class="c"># build a standalone .app</span>
+<span class="p">$ </span><span class="h">npm run release-merger:package</span></pre>
+          </div>
+          <div class="panel">
+            <h3>Repository layout</h3>
+            <p>The root is this page; every tool is its own workspace.</p>
+<pre><span class="h">developer-assistant/</span>
+├── index.html       <span class="c"># this catalog (GitHub Pages)</span>
+├── package.json     <span class="c"># npm workspaces: Tools/*</span>
+└── Tools/
+    └── <span class="h">release-merger/</span> <span class="c"># Electron app</span>
+        ├── main.js      <span class="c"># git operations</span>
+        ├── renderer.js  <span class="c"># interface</span>
+        └── README.md</pre>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
+
+  <footer>
+    <div class="wrap">
+      <span>Developer Assistant</span>
+      <a href="https://github.com/Ahmed-M-Hussein/developer-assistant">github.com/Ahmed-M-Hussein/developer-assistant</a>
+    </div>
+  </footer>
 </body>
 </html>
