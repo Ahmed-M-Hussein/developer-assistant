@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Branches · Azure Review Desk</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="desk.css"><script src="theme.js"></script>
+<script defer src="common.js"></script><script defer src="data.js"></script><script defer src="diff.js"></script><script defer src="branchviews.js"></script><script defer src="branches.js"></script></head>
+<body><a class="skip" href="#main">Skip to content</a>
+<header><div class="bar">
+  <span class="brand"><span class="logomark" aria-hidden="true">⑂</span>Azure Review Desk</span>
+  <nav class="topnav" aria-label="Sections"><a id="prsLink">Pull requests</a><a id="branchesLink" aria-current="page">Branches</a><a id="releasesLink" href="release.html">Releases</a></nav>
+  <span id="mode"></span><button id="themeToggle" class="iconbtn" type="button"></button>
+</div></header>
+<main id="main" tabindex="-1">
+<div class="heading">
+  <div><p class="crumb" id="crumb"></p><h1><span id="branchesTitle">Branches</span> <span id="repoName"></span></h1></div>
+  <nav class="headactions" id="branchHeader" aria-label="Branch actions">
+    <a id="allBranches" class="ghostlink" hidden>All branches</a>
+    <a id="repoLink" class="ghostlink" target="_blank" rel="noreferrer">Azure DevOps ↗</a>
+    <button id="newBranch" class="primary" aria-haspopup="dialog" disabled>New branch</button>
+  </nav>
+</div>
+<div id="branchMenu" class="branchMenu" popover="auto"></div>
+<dialog id="branchDialog" aria-labelledby="branchTitle">
+  <form id="branchForm" autocomplete="off">
+    <div><p id="branchRepo" class="crumb"></p><h2 id="branchTitle">New branch</h2></div>
+    <label>Branch name
+      <input id="branchName" placeholder="feature/AD-64371" required autofocus spellcheck="false" autocapitalize="off">
+    </label>
+    <label>Based on
+      <input type="search" id="branchSource" list="branchOptions" required placeholder="Search branches…" spellcheck="false" autocapitalize="off" aria-describedby="sourceHint">
+    </label>
+    <datalist id="branchOptions"></datalist>
+    <p class="muted" id="sourceHint">The new branch will start at the latest commit on this branch.</p>
+    <p id="branchError" role="alert"></p>
+    <div class="branchActions">
+      <button type="button" id="cancelBranch">Cancel</button>
+      <button type="submit" id="createBranch" class="primary">Create branch</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="branchChange" class="branchDialog" aria-labelledby="branchChangeTitle">
+  <form id="branchChangeForm" autocomplete="off">
+    <h2 id="branchChangeTitle"></h2>
+    <p id="branchChangeMessage"></p>
+    <label id="confirmBranchLabel">Type the branch name to confirm
+      <input id="confirmBranch" spellcheck="false" autocapitalize="off">
+    </label>
+    <p id="branchChangeError" role="alert"></p>
+    <div class="branchActions">
+      <button type="button" id="cancelBranchChange">Cancel</button>
+      <button type="submit" id="submitBranchChange"></button>
+    </div>
+  </form>
+</dialog>
+<div class="searchbar" id="branchFilters">
+  <input id="query" type="search" aria-label="Filter branches" placeholder="Filter branches…" style="flex:1;min-width:240px">
+  <select id="show" aria-label="Show"><option value="all">All branches</option><option value="mine">My branches</option><option value="pr">With open PR</option><option value="nopr">Without PR</option><option value="stale">Stale (90+ days)</option></select>
+  <select id="sort" aria-label="Sort"><option value="recent">Recently updated</option><option value="name">Name</option><option value="behind">Most behind</option></select>
+  <button id="refresh" title="Refresh">↻</button>
+</div>
+<p id="feedback" role="status"></p>
+<section class="list" id="branchList"><div class="listhead" id="count">Branches</div><div id="rows"></div></section>
+<nav id="branchTabs" class="branchTabs" aria-label="Branch views" hidden></nav>
+<section class="list" id="branchDetail" aria-label="Branch details" hidden></section>
+</main></body></html>

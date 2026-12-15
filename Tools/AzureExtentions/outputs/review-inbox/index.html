@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Azure Review Desk</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="desk.css"><script src="theme.js"></script>
+<script defer src="common.js"></script><script defer src="data.js"></script><script defer src="inbox.js"></script></head>
+<body><a class="skip" href="#main">Skip to content</a>
+<header><div class="bar">
+  <span class="brand"><span class="logomark" aria-hidden="true">⑂</span>Azure Review Desk</span>
+  <nav class="topnav" aria-label="Sections"><a aria-current="page" href="index.html">Pull requests</a><a id="branchesLink" href="branches.html">Branches</a><a id="releasesLink" href="release.html">Releases</a></nav>
+  <form class="repopicker" id="repoForm" aria-label="Repository">
+    <select id="collectionPick" aria-label="Collection"></select><span class="sep">/</span>
+    <input id="repoPick" list="repoList" autocomplete="off" aria-label="Repository" placeholder="project / repository">
+    <button type="submit" class="ghost">Open</button><datalist id="repoList"></datalist>
+  </form>
+  <span id="mode"></span><button id="themeToggle" class="iconbtn" type="button"></button>
+</div></header>
+<main id="main" tabindex="-1">
+<div class="heading">
+  <div><p class="crumb" id="crumb"></p><h1>Pull requests <span id="repoName"></span></h1></div>
+  <nav class="headactions"><a id="repoLink" class="ghostlink" target="_blank" rel="noreferrer">Azure DevOps ↗</a><a id="createLink" class="primary">New pull request</a></nav>
+</div>
+<div class="inboxlayout"><section class="viewbar" aria-label="Inbox views"><h2 class="railTitle">Inbox views</h2>
+  <div class="metrics" id="metrics" role="group" aria-label="Review state"></div>
+  <div class="viewselects">
+    <label>Status<select id="status" aria-label="Status"><option value="active">Active</option><option value="completed">Completed</option><option value="abandoned">Abandoned</option></select></label>
+    <label>People<select id="scope" aria-label="View"><option value="all">Everyone</option><option value="mine">Created by me</option><option value="assigned">Assigned to me</option><option value="group">My groups</option></select></label>
+  </div>
+</section><div class="inboxbody">
+<div class="searchbar">
+  <textarea id="query" rows="1" aria-label="Search pull requests" aria-describedby="queryHelp" placeholder="Search title, #ID, person, or branch"></textarea>
+  <select id="match" aria-label="Match search texts"><option value="any">Match any</option><option value="all">Match all</option></select>
+  <select id="sort" aria-label="Sort pull requests"><option value="new">Newest</option><option value="old">Oldest</option></select>
+  <button id="saved" aria-pressed="false" title="Show saved PRs only">☆ Saved</button>
+  <button id="refresh" title="Refresh">↻</button>
+</div>
+<p id="queryHelp" class="hint">Separate searches with commas or new lines. <span><kbd>j</kbd> <kbd>k</kbd> to move through results</span></p>
+<details id="filters"><summary>Filters <span id="filterCount"></span></summary><div class="filtergrid">
+  <label>Author <input id="author" list="peopleList"></label>
+  <label>Reviewer <input id="reviewer" list="peopleList"></label>
+  <label>Source branch <input id="source" list="branchList"></label>
+  <label>Target branch <input id="target" list="branchList"></label>
+  <label>Created from <input id="from" type="date"></label>
+  <label>Created to <input id="to" type="date"></label>
+  <label>Label <input id="label" list="labelList"></label>
+  <label>Work item <input id="wi" inputmode="numeric" placeholder="4521"></label>
+  <label>Checks <select id="policy"><option value="">Any</option><option value="failing">Required check failing</option><option value="pending">Required check pending</option><option value="passing">All required checks pass</option></select></label>
+</div>
+<div class="filterfoot">
+  <label class="inline">Saved searches <select id="savedSearches"><option value="">Choose…</option></select></label>
+  <button id="saveSearch" type="button">Save current</button><button id="deleteSearch" type="button">Delete</button>
+  <button id="clearFilters" type="button" class="ghost">Clear filters</button>
+</div>
+<datalist id="peopleList"></datalist><datalist id="branchList"></datalist><datalist id="labelList"></datalist></details>
+<p id="feedback" role="status"></p>
+<div class="bulkbar" id="bulkbar" hidden role="region" aria-label="Selected pull requests">
+  <span id="releaseTarget" hidden>Release <code class="branch"></code></span>
+  <strong id="pickedCount"></strong>
+  <input id="bulkTag" list="labelList" autocomplete="off" aria-label="Tag" placeholder="release/2026-12-30">
+  <button id="bulkAdd" type="button" class="primary">Add tag</button><button id="bulkRemove" type="button">Remove tag</button>
+  <a id="bulkRelease" class="ghostlink">Open release view</a>
+  <button id="bulkClear" type="button" class="ghost">Clear selection</button>
+</div>
+<div class="workspace"><section class="list" aria-label="Matching pull requests"><div class="listhead"><input type="checkbox" id="pickAll" aria-label="Select all shown pull requests"><span id="count"></span></div><div id="rows"></div></section><aside id="detail" aria-label="Selected PR details"></aside></div>
+<details id="setup" hidden><summary>Sample data · connect your repository</summary><p>In Chrome or Edge, open Extensions, enable Developer mode, choose <b>Load unpacked</b>, and select the <b>review-inbox</b> folder. Sign in to Azure DevOps, then click Azure Review Desk in the extensions menu and set your server in Settings. <button id="resetSample" type="button">Reset sample data</button></p></details>
+</div></div></main></body></html>

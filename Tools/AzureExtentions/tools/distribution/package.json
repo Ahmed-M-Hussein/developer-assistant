@@ -1,0 +1,15 @@
+{
+  "name": "azure-review-desk-distribution",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "build:firefox": "node build.mjs firefox",
+    "test": "node check.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "sharp": "0.35.5",
+    "terser": "5.51.4"
+  }
+}

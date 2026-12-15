@@ -1,0 +1,357 @@
+"use strict";
+// Shared constants and DOM helpers for the inbox (index.html) and the PR workspace (pr.html).
+// Works with any Azure DevOps server. The server URL and default repository come from Settings.
+// The repository comes from the page link (?c=collection&p=project&r=repo), then from the last one opened, then from Settings.
+const settingsKey = "reviewDesk.settings";
+// Inside the installed extension we talk to Azure DevOps; anywhere else (file://, localhost) we use sample data.
+const live = location.protocol === "chrome-extension:";
+const settings = (() => {
+  try { return JSON.parse(localStorage.getItem(settingsKey)) || {}; } catch { return {}; }
+})();
+const server = settings.server || (live ? "" : "https://azure.example");
+const defaultRepo = live ? {c:settings.c,p:settings.p,r:settings.r} : {c:"DefaultCollection",p:"Mobile",r:"mobile-app"};
+if (live && !server && !location.pathname.endsWith("/settings.html")) {
+  location.replace("settings.html");
+  throw Error("Set the Azure DevOps URL in Settings.");
+}
+const repoContext = (() => {
+  const query = new URLSearchParams(location.search);
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem("reviewDesk.repo")) || {}; } catch {}
+  const pick = key => query.get(key) || saved[key] || defaultRepo[key] || "";
+  const context = {c:pick("c"),p:pick("p"),r:pick("r")};
+  try { localStorage.setItem("reviewDesk.repo",JSON.stringify(context)); } catch {}
+  return context;
+})();
+const collection = server + "/" + encodeURIComponent(repoContext.c);
+const project = collection + "/" + encodeURIComponent(repoContext.p);
+const repo = project + "/_git/" + encodeURIComponent(repoContext.r);
+const repositoryApi = project + "/_apis/git/repositories/" + encodeURIComponent(repoContext.r);
+const endpoint = repositoryApi + "/pullrequests";
+// Saved PRs, review marks, visits and saved searches are kept per server and repository.
+const storePrefix = "reviewDesk." + (live ? "live" : "sample") + "." + [server,repoContext.c,repoContext.p,repoContext.r].join("/").toLowerCase() + ".";
+const repoLink = (page, extra = {}) => page + "?" + new URLSearchParams({...repoContext,...extra});
+const $ = id => document.getElementById(id);
+const voteText = new Map([[10,"Approved"],[5,"Approved with suggestions"],[0,"Awaiting vote"],[-5,"Waiting for author"],[-10,"Rejected"]]);
+const groups = ["All","Needs review","Needs attention","Drafts"];
+const branch = ref => (ref || "").replace(/^refs\/heads\//,"");
+const azureViews = {Overview:"overview",Files:"files",Commits:"commits",Updates:"updates"};
+const mentionNames = new Map();
+
+function element(tag, text, cls) {
+  const el = document.createElement(tag);
+  if (text != null) el.textContent = text;
+  if (cls) el.className = cls;
+  return el;
+}
+function link(text, href, external) {
+  const a = element("a",text);
+  a.href = href;
+  if (external) { a.target = "_blank"; a.rel = "noopener noreferrer"; }
+  return a;
+}
+function prPage(id, view = "Overview", extra = {}) {
+  return repoLink("pr.html",{id,view,...extra});
+}
+function branchPage(name, extra = {}) {
+  return repoLink("branches.html",{...extra,branch:name});
+}
+function azureBranch(name) {
+  return repo + "?version=GB" + encodeURIComponent(name);
+}
+function absolute(relative) { return new URL(relative,location.href).href; }
+function azurePR(id, view = "Overview", extra = {}) {
+  return repo + "/pullrequest/" + id + "?" + new URLSearchParams({_a:azureViews[view] || "overview",...extra});
+}
+function readStore(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(storePrefix + key)) ?? fallback; } catch { return fallback; }
+}
+function writeStore(key, value) {
+  try { localStorage.setItem(storePrefix + key,JSON.stringify(value)); return true; } catch { return false; }
+}
+function reviewState(pr) {
+  if (pr.status && pr.status !== "active") return [pr.status[0].toUpperCase() + pr.status.slice(1),"draft",""];
+  const votes = pr.reviewers || [];
+  if (pr.isDraft) return ["Draft","draft",groups[3]];
+  if (votes.some(r => r.vote < 0)) return ["Needs attention","attention",groups[2]];
+  if (!votes.length || votes.some(r => !r.vote)) return ["Needs review","",groups[1]];
+  return ["Positive votes","positive",""];
+}
+function chip(pr) {
+  const [label,cls] = reviewState(pr);
+  return element("span",label,"chip " + cls);
+}
+function displayDate(value, withTime) {
+  if (!value) return "";
+  const date = new Date(value);
+  return withTime ? date.toLocaleString() : date.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
+}
+// Spinner with a label, for anything that waits on the server. Inline, so it fits in <p role=status>.
+function loader(text = "Loading…") {
+  const box = element("span",null,"loader");
+  box.append(element("span",null,"spinner"),element("span",text));
+  return box;
+}
+function setBusy(button, busy) {
+  button.disabled = busy;
+  button.classList.toggle("busy",busy);
+  button.setAttribute("aria-busy",String(busy));
+}
+function mergeTypes(evaluations) {
+  const all = [["noFastForward","Merge commit"],["squash","Squash"],["rebase","Rebase and fast-forward"],["rebaseMerge","Rebase with merge commit"]];
+  const policy = evaluations.find(e => isBlocking(e) && /merge strategy/i.test(e.configuration?.type?.displayName || ""));
+  const s = policy?.configuration?.settings;
+  if (!s) return all;
+  if (s.useSquashMerge && !("allowSquash" in s)) return all.filter(([k]) => k === "squash");
+  const allowed = all.filter(([k]) => s["allow" + k[0].toUpperCase() + k.slice(1)]);
+  return allowed.length ? allowed : all;
+}
+// Ticket keys in labels (e.g. AD-1234) link to the trackers configured in Settings.
+const ticketRulesKey = "reviewDesk.ticketRules";
+function ticketRule(prefix,base) {
+  prefix = prefix.trim().toUpperCase().replace(/-$/,"");
+  if (!/^[A-Z][A-Z0-9]*$/.test(prefix)) throw Error("Enter a prefix like AD or DF.");
+  const url = new URL(base.trim());
+  if (!["https:","http:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
+    throw Error("Use an HTTP or HTTPS base URL without credentials, query, or fragment.");
+  }
+  return {prefix,base:url.href.replace(/\/$/,"") + "/"};
+}
+function loadTicketRules() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(ticketRulesKey));
+    if (Array.isArray(saved)) return saved.map(({prefix,base}) => ticketRule(prefix,base));
+  } catch {}
+  return [];
+}
+const ticketBases = new Map(loadTicketRules().map(({prefix,base}) => [prefix,base]));
+const ticketPattern = /(^|[^a-z0-9])(([a-z][a-z0-9]*)-\d+)(?![a-z0-9])/gi;
+const settingsNav = document.querySelector(".topnav");
+if (settingsNav) {
+  const settingsLink = link("Settings",repoLink("settings.html"));
+  if (location.pathname.endsWith("/settings.html")) settingsLink.setAttribute("aria-current","page");
+  settingsNav.append(settingsLink);
+}
+// Text with each ticket key turned into a link. Inside another link (inbox rows) a nested <a> is invalid,
+// so the key becomes a span that opens the ticket on click or Enter.
+function withTickets(text, insideLink = false) {
+  const out = document.createDocumentFragment();
+  let last = 0;
+  for (const match of text.matchAll(ticketPattern)) {
+    const base = ticketBases.get(match[3].toUpperCase());
+    if (!base) continue;
+    const key = match[2], at = match.index + match[1].length, url = base + key.toUpperCase();
+    out.append(text.slice(last,at));
+    let node;
+    if (insideLink) {
+      node = element("span",key,"ticket");
+      node.setAttribute("role","link"); node.tabIndex = 0; node.title = "Open " + key.toUpperCase();
+      const open = event => { event.preventDefault(); event.stopPropagation(); window.open(url,"_blank","noopener"); };
+      node.onclick = open;
+      node.onkeydown = event => { if (event.key === "Enter") open(event); };
+    } else {
+      node = link(key,url,true);
+      node.className = "ticket"; node.title = "Open " + key.toUpperCase();
+      node.onclick = event => event.stopPropagation();
+    }
+    out.append(node);
+    last = at + key.length;
+  }
+  out.append(text.slice(last));
+  return out;
+}
+function ticketText(tag, text, insideLink, cls) {
+  const node = element(tag,null,cls);
+  node.append(withTickets(text,insideLink));
+  return node;
+}
+function labelChip(name, insideLink) {
+  const chip = element("span",null,"chip label");
+  chip.append(withTickets(name,insideLink));
+  return chip;
+}
+// Run fn over items, a few at a time. Returns the items that failed, with their errors.
+async function runAll(items, fn, limit = 4) {
+  const queue = [...items], failed = [];
+  await Promise.all(Array.from({length:limit},async () => {
+    for (let item; (item = queue.shift()) !== undefined;) {
+      try { await fn(item); } catch (error) { failed.push([item,error]); }
+    }
+  }));
+  return failed;
+}
+function copyButton(text, label = "Copy") {
+  const button = element("button",label,"small");
+  button.type = "button";
+  button.onclick = async () => {
+    try { await navigator.clipboard.writeText(text); button.textContent = "Copied"; }
+    catch { button.textContent = "Copy failed"; }
+    setTimeout(() => { button.textContent = label; },1500);
+  };
+  return button;
+}
+function branchControl(ref, role, fork) {
+  const name = branch(ref);
+  if (!name) return null;
+  const group = element("span",null,"prBranch");
+  const forkLabel = fork ? [fork.project?.name,fork.name].filter(Boolean).join("/") : "";
+  const text = (forkLabel ? "fork " + forkLabel + ": " : "") + name;
+  const label = element("code",text,"branch");
+  if (!fork || (live && fork.project?.name && fork.name)) {
+    const url = branchPage(name,fork ? {p:fork.project.name,r:fork.name} : {});
+    const open = link(null,url);
+    open.title = "View " + role + " branch";
+    open.setAttribute("aria-label","View " + role + " branch " + text);
+    open.append(label);
+    group.append(open);
+  } else group.append(label);
+  const copy = copyButton(name,"Copy " + role);
+  copy.title = "Copy " + role + " branch name";
+  copy.setAttribute("aria-label","Copy " + role + " branch name " + name);
+  copy.setAttribute("aria-live","polite");
+  group.append(copy);
+  return group;
+}
+function prBranches(pr) {
+  const group = element("div",null,"prBranches");
+  const source = branchControl(pr.sourceRefName,"source",pr.forkSource?.repository);
+  const target = branchControl(pr.targetRefName,"target");
+  if (source) group.append(source);
+  if (source && target) group.append(element("span","→","muted"));
+  if (target) group.append(target);
+  return group;
+}
+function policyName(evaluation) {
+  return evaluation.configuration?.settings?.displayName || evaluation.context?.buildDefinitionName || evaluation.configuration?.type?.displayName || "Policy";
+}
+function isBlocking(evaluation) {
+  return evaluation.configuration?.isBlocking && evaluation.configuration?.isEnabled !== false;
+}
+function policySummary(evaluations) {
+  const blocking = evaluations.filter(isBlocking);
+  if (blocking.some(e => e.status === "rejected" || e.status === "broken")) return "failing";
+  if (blocking.some(e => e.status !== "approved" && e.status !== "notApplicable")) return "pending";
+  return "passing";
+}
+
+// Markdown: a safe subset rendered as DOM nodes (never innerHTML).
+function inlineMarkdown(parent, text) {
+  for (const part of String(text).split(/(`[^`]+`|\*\*[^*]+\*\*|\*[^*\s][^*]*\*|\[[^\]]+\]\([^)\s]+\)|@<[^>\s]+>)/)) {
+    let m;
+    if (!part) continue;
+    if (/^`[^`]+`$/.test(part)) parent.append(element("code",part.slice(1,-1)));
+    else if ((m = part.match(/^\*\*([^*]+)\*\*$/))) parent.append(element("strong",m[1]));
+    else if ((m = part.match(/^\*([^*]+)\*$/))) parent.append(element("em",m[1]));
+    else if ((m = part.match(/^\[([^\]]+)\]\(([^)\s]+)\)$/)) && /^https?:\/\//i.test(m[2])) parent.append(link(m[1],m[2],true));
+    else if ((m = part.match(/^@<(.+)>$/))) parent.append(element("span","@" + (mentionNames.get(m[1].toLowerCase()) || "user"),"mention"));
+    else parent.append(part);
+  }
+}
+function markdown(text) {
+  const root = element("div",null,"md");
+  const lines = String(text || "").replace(/\r\n/g,"\n").split("\n");
+  let list = null, para = null;
+  const end = () => { list = null; para = null; };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    let m;
+    if (line.startsWith("```")) {
+      const code = [];
+      while (++i < lines.length && !lines[i].startsWith("```")) code.push(lines[i]);
+      root.append(element("pre",code.join("\n"),"code")); end();
+    } else if (!line.trim()) end();
+    else if ((m = line.match(/^(#{1,6})\s+(.*)/))) {
+      const heading = element("h" + Math.min(6,m[1].length + 2));
+      inlineMarkdown(heading,m[2]); root.append(heading); end();
+    } else if ((m = line.match(/^\s*([-*+]|\d+\.)\s+(.*)/))) {
+      const tag = /\d/.test(m[1]) ? "OL" : "UL";
+      if (list?.tagName !== tag) { list = element(tag); root.append(list); }
+      para = null;
+      const item = element("li");
+      inlineMarkdown(item,m[2].replace(/^\[([ xX])\]\s*/,(_,mark) => mark === " " ? "☐ " : "☑ "));
+      list.append(item);
+    } else if ((m = line.match(/^>\s?(.*)/))) {
+      const quote = element("blockquote");
+      inlineMarkdown(quote,m[1]); root.append(quote); end();
+    } else {
+      if (para) para.append(" "); else { para = element("p"); root.append(para); list = null; }
+      inlineMarkdown(para,line);
+    }
+  }
+  if (!root.children.length) root.append(element("p","No description provided.","muted"));
+  return root;
+}
+// Textarea with a Write / Preview toggle.
+function markdownField(form, title, initial = "") {
+  const label = element("label",title);
+  const input = element("textarea");
+  input.value = initial;
+  const toggle = element("button","Preview","small");
+  toggle.type = "button";
+  const preview = element("div",null,"mdpreview");
+  preview.hidden = true;
+  toggle.onclick = () => {
+    const showing = preview.hidden;
+    preview.replaceChildren(markdown(input.value));
+    preview.hidden = !showing; input.hidden = showing;
+    toggle.textContent = showing ? "Write" : "Preview";
+  };
+  label.append(input,mentionPicker(input),preview);
+  form.append(label,toggle);
+  return input;
+}
+// Typing "@name" offers directory matches; choosing one inserts Azure DevOps' mention syntax "@<id>".
+function mentionPicker(input) {
+  const list = element("div",null,"mentions");
+  list.hidden = true;
+  list.setAttribute("role","group");
+  list.setAttribute("aria-label","Mention suggestions");
+  const typed = () => input.value.slice(0,input.selectionStart).match(/(?:^|\s)@([^\s@<>]{2,})$/);
+  let timer, token = 0;
+  input.placeholder = "Markdown supported. Type @ and a name to mention someone.";
+  input.addEventListener("input",() => {
+    clearTimeout(timer);
+    const query = typed()?.[1];
+    if (!query) { list.hidden = true; return; }
+    timer = setTimeout(async () => {
+      const mine = ++token;
+      const found = await api.identities(query).catch(() => []);
+      if (mine !== token) return;
+      list.replaceChildren(...found.slice(0,8).map(person => {
+        const button = element("button","@" + person.displayName + (person.uniqueName ? " · " + person.uniqueName : ""),"small");
+        button.type = "button";
+        button.onclick = () => {
+          const match = typed(), end = input.selectionStart;
+          if (match) input.setRangeText("@<" + person.id + "> ",end - match[1].length - 1,end,"end");
+          mentionNames.set(String(person.id).toLowerCase(),person.displayName);
+          list.hidden = true; input.focus();
+        };
+        return button;
+      }));
+      list.hidden = !found.length;
+    },250);
+  });
+  input.addEventListener("keydown",event => {
+    if (event.key === "Escape") list.hidden = true;
+    if (event.key === "ArrowDown" && !list.hidden) { event.preventDefault(); list.querySelector("button")?.focus(); }
+  });
+  list.addEventListener("keydown",event => {
+    const buttons = [...list.querySelectorAll("button")], index = buttons.indexOf(document.activeElement);
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); buttons[(index + (event.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length]?.focus(); }
+    if (event.key === "Escape") { list.hidden = true; input.focus(); }
+  });
+  return list;
+}
+function field(form, title, kind, initial = "") {
+  const label = element("label",title);
+  const input = element(kind);
+  input.value = initial;
+  label.append(input); form.append(label);
+  return input;
+}
+function choice(form, title, entries, initial) {
+  const select = field(form,title,"select");
+  for (const [value,text] of entries) select.add(new Option(text,value));
+  if (initial != null) select.value = initial;
+  return select;
+}

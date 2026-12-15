@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Settings · Azure Review Desk</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="desk.css"><script src="theme.js"></script>
+<script defer src="common.js"></script><script defer src="data.js"></script><script defer src="settings.js"></script></head>
+<body><header><div class="bar"><span class="brand">Azure Review Desk</span>
+<nav class="topnav" aria-label="Sections"><a id="backInbox">Pull requests</a></nav>
+<button id="themeToggle" class="iconbtn" type="button"></button></div></header>
+<main><div class="heading"><h1>Settings</h1></div>
+<section class="paper prpage"><h2>Azure DevOps connection</h2>
+<p class="muted">Base URL of your Azure DevOps server or organization, for example https://dev.azure.com or https://tfs.example.com/tfs. Sign in to Azure DevOps in this browser; requests use your session.</p>
+<form id="serverForm">
+<label>Azure DevOps base URL<input id="serverUrl" type="url" required placeholder="https://dev.azure.com"></label>
+<label>Collection or organization<input id="defaultCollection" required placeholder="DefaultCollection"></label>
+<label>Default project<input id="defaultProject" required></label>
+<label>Default repository<input id="defaultRepository" required></label>
+<div class="toolbar"><button class="primary" type="submit">Save connection</button></div>
+<p id="serverStatus" role="status"></p></form></section>
+<section class="paper prpage"><h2>Ticket links</h2>
+<p class="muted">Add a prefix and its tracker base URL. For example, AD and https://tracker.example/browse/ turn AD-123 into https://tracker.example/browse/AD-123.</p>
+<form id="ticketForm"><div id="ticketRows"></div>
+<div class="toolbar"><button id="addPattern" type="button">Add pattern</button><button class="primary" type="submit">Save settings</button></div>
+<p id="ticketStatus" role="status"></p></form></section></main></body></html>

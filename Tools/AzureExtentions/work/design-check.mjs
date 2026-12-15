@@ -1,0 +1,326 @@
+import { spawn } from "node:child_process";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import assert from "node:assert/strict";
+const profile = await mkdtemp("/private/tmp/reviewdesk-test-");
+const proc = spawn("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",[
+  "--headless=new","--disable-background-networking","--no-first-run","--disable-sync",
+  "--remote-debugging-pipe","--user-data-dir="+profile,"about:blank"
+],{stdio:["ignore","ignore","ignore","pipe","pipe"]});
+let id = 0, buffer = "", sessionId;
+const pending = new Map();
+proc.stdio[4].setEncoding("utf8");
+proc.stdio[4].on("data",chunk => {
+  buffer += chunk;
+  let end;
+  while ((end = buffer.indexOf("\0")) >= 0) {
+    const message = JSON.parse(buffer.slice(0,end));
+    buffer = buffer.slice(end+1);
+    pending.get(message.id)?.(message);
+    pending.delete(message.id);
+  }
+});
+function send(method, params={}) {
+  return new Promise((yes,no) => {
+    const n = ++id;
+    pending.set(n,m => m.error ? no(Error(m.error.message)) : yes(m.result));
+    proc.stdio[3].write(JSON.stringify({id:n,method,params,sessionId})+"\0");
+  });
+}
+async function run(expression) {
+  const value = await send("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});
+  if (value.exceptionDetails) throw Error(value.exceptionDetails.exception.description);
+  return value.result.value;
+}
+
+const base = pathToFileURL(resolve("outputs/review-inbox/index.html"));
+const label = process.argv[2] || "after";
+const errors = [];
+proc.stdio[4].on("data",chunk => { if(chunk.includes('"method":"Runtime.exceptionThrown"')) errors.push("runtime exception"); });
+async function page(href,ready) {
+  const url = new URL(href,base).href;
+  await send("Page.navigate",{url});
+  await waitForPage(href,ready);
+}
+async function waitForPage(href,ready) {
+  const url = new URL(href,base).href;
+  for(let i=0;i<80;i++) {
+    if(await run("location.pathname==="+JSON.stringify(new URL(url).pathname)+" && !!document.querySelector("+JSON.stringify(ready)+")")) return;
+    await new Promise(r=>setTimeout(r,55));
+  }
+  throw Error(href+" missing "+ready);
+}
+async function screen(name) {
+  const {data} = await send("Page.captureScreenshot",{format:"png"});
+  await writeFile(resolve("work/"+label+"-"+name+".png"),Buffer.from(data,"base64"));
+}
+async function size(width,height) {
+  await send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:false});
+}
+const timeout=setTimeout(()=>{proc.kill();process.exit(2)},50000);
+try {
+  const {targetId}=await send("Target.createTarget",{url:"about:blank"});
+  ({sessionId}=await send("Target.attachToTarget",{targetId,flatten:true}));
+  await send("Runtime.enable"); await size(1440,960);
+  await page("index.html",".row .prsummary");
+  await screen("inbox");
+  const count=await run("document.querySelectorAll('.row').length");
+  assert.ok(count>=2);
+  await run("query.value='#1842, #1841';query.dispatchEvent(new Event('input'))");
+  assert.equal(await run("document.querySelectorAll('.row').length"),2);
+  await run("document.querySelector('.row .pick').click()");
+  assert.equal(await run("document.querySelector('#bulkbar').hidden"),false);
+  await run("document.querySelector('#bulkClear').click();document.querySelector('.manage').click();document.querySelector('#filters summary').click()");
+  assert.equal(await run("document.querySelector('#filters').open"),true);
+  const pr=await run("document.querySelector('.prsummary').href");
+  await page(pr,".prLabels");
+  assert.equal(await run("live"),false);
+  // Capture the clipboard payload without touching the user's clipboard.
+  await run("let copiedTitle;Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{copiedTitle=text}}});$('copyTitle').click()");
+  assert.equal(await run("copiedTitle"),"Refine transfer confirmation screen");
+  assert.equal(await run("$('copyTitle').textContent"),"Copied");
+  await run("const branchButtons=document.querySelectorAll('#byline .prBranch button');branchButtons[0].click()");
+  assert.equal(await run("copiedTitle"),"feature/transfer-confirmation");
+  assert.equal(await run("branchButtons[0].textContent"),"Copied");
+  await run("branchButtons[1].click()");
+  assert.equal(await run("copiedTitle"),"develop");
+  await run("branchControl('refs/heads/Feature/AD-64371','source',{project:{name:'Team'},name:'fork'}).querySelector('button').click()");
+  assert.equal(await run("copiedTitle"),"Feature/AD-64371");
+  await run("const labelPart=s=>document.querySelector('.prLabels '+s);const editFirst=()=>labelPart('[aria-label^=\"Edit label\"]').click();editFirst()");
+  assert.equal(await run("document.activeElement.value"),"mobile");
+  await run("document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
+  assert.equal(await run("labelPart('form').hidden"),true);
+  await run("editFirst()");
+  const saveLabel = name=>run("labelPart('input').value="+JSON.stringify(name)+";labelPart('form').requestSubmit()");
+  const labelsOf = id=>run("api.labels("+id+").then(items=>items.map(l=>l.name))");
+  await saveLabel("  ");
+  assert.match(await run("labelPart('.meta').textContent"),/Enter a label/);
+  await saveLabel("TRANSFERS");
+  assert.match(await run("labelPart('.meta').textContent"),/already has/);
+  await run("const originalAdd=api.addLabel;api.addLabel=async()=>{throw Error('Access denied')}");
+  await saveLabel("replacement");
+  assert.deepEqual(await labelsOf(1842),["mobile","transfers"]);
+  assert.match(await run("labelPart('.meta').textContent"),/Access denied/);
+  await run("api.addLabel=originalAdd;const originalRemove=api.removeLabel;api.removeLabel=async()=>{throw Error('Cannot remove')}");
+  await saveLabel("replacement");
+  assert.deepEqual(await labelsOf(1842),["mobile","transfers","replacement"]);
+  assert.match(await run("labelPart('.meta').textContent"),/Could not confirm removal/);
+  await run("api.removeLabel=originalRemove;labelPart('[aria-label=\"Remove label replacement\"]').click()");
+  await run("editFirst()");
+  await saveLabel(" AD-64371 ");
+  assert.deepEqual(await labelsOf(1842),["transfers","AD-64371"]);
+  assert.match(await run("labelPart('a.ticket').href"),/browse\/AD-64371$/);
+  assert.deepEqual(await labelsOf(1841),["hotfix"]);
+  await run("labelPart('.ghost').click()");
+  await saveLabel("mobile");
+  assert.deepEqual(await labelsOf(1842),["transfers","AD-64371","mobile"]);
+  console.log("PR title and labels passed: copy payload, edit, cancel, duplicates, add/remove failures, ticket links.");
+  await screen("overview");
+  const tabs=await run("Array.from(document.querySelectorAll('#tabs a'),a=>[a.textContent.trim(),a.href])");
+  const pickVote = vote=>run("document.querySelector('#reviewBar input[value=\""+vote+"\"]').click()");
+  const submitVote = ()=>run("$('reviewBar').requestSubmit()");
+  const ownVote = ()=>run("api.pr(prId).then(p=>p.reviewers.find(r=>r.id==='sample-self')?.vote)");
+  await run("editFirst();labelPart('input').value='pending label';document.querySelector('.retarget button').click();document.querySelector('.retarget input').value='pending target'");
+  await pickVote(10);await submitVote();
+  assert.equal(await ownVote(),10);
+  assert.equal(await run("labelPart('input').value"),"pending label");
+  assert.equal(await run("document.querySelector('.retarget input').value"),"pending target");
+  await pickVote(0);await submitVote();
+  assert.equal(await ownVote(),0);
+  for(const [name,url] of tabs) {
+    await page(url,"#tabs [aria-current]");
+    if (name==="Vote") assert.equal(await run("document.querySelectorAll('#pageBody select option').length"),6);
+    else assert.equal(await run("document.querySelectorAll('#reviewBar input').length"),5);
+    assert.ok(await run("!!$('copyTitle')"));
+    assert.deepEqual(await run("Array.from(document.querySelectorAll('#byline .prBranch button'),b=>b.textContent)"),["Copy source","Copy target"]);
+    if(name==="Edit PR"){
+      await run("const draftTitle=document.querySelector('#pageBody form input');draftTitle.value='Unsaved title';const labelPart=s=>document.querySelector('.prLabels '+s);labelPart('[aria-label=\"Edit label AD-64371\"]').click()");
+      await saveLabel("release/new");
+      assert.equal(await run("draftTitle.value"),"Unsaved title");
+      assert.deepEqual(await labelsOf(1842),["transfers","mobile","release/new"]);
+      await run("labelPart('[aria-label=\"Remove label release/new\"]').click()");
+      assert.deepEqual(await labelsOf(1842),["transfers","mobile"]);
+      assert.equal(await run("document.querySelector('#reviewBar button').disabled"),true);
+      for(const vote of [10,5,-5,-10,0]){
+        const previous=await ownVote();
+        await pickVote(vote);
+        assert.equal(await ownVote(),previous);
+        await submitVote();
+        assert.equal(await ownVote(),vote);
+        assert.equal(await run("draftTitle.value"),"Unsaved title");
+        assert.equal(await run("document.querySelector('#reviewBar button').disabled"),true);
+      }
+      await run("let voteCalls=0;const oldSet=api.setReviewer;api.setReviewer=async()=>{voteCalls++;throw Error('Access denied')}");
+      await pickVote(10); await submitVote();
+      assert.match(await run("$('reviewBar').textContent"),/Access denied/);
+      await run("sampleWrite(prId,p=>p.lastMergeSourceCommit.commitId='newcommit')");
+      await submitVote();
+      assert.match(await run("$('reviewBar').textContent"),/PR changed/);
+      assert.equal(await run("voteCalls"),1);
+      await run("sampleWrite(prId,p=>p.lastMergeSourceCommit.commitId='c2iter');let releaseVote;api.setReviewer=async(...args)=>{voteCalls++;await new Promise(r=>releaseVote=r);return oldSet(...args)}");
+      await submitVote();await submitVote();
+      assert.equal(await run("voteCalls"),2);
+      await run("releaseVote()");
+      assert.equal(await ownVote(),10);
+      await run("api.setReviewer=oldSet");
+      await pickVote(0);await submitVote();
+    }
+    if(name==="Files") {
+      for(let i=0;i<60 && !await run("!!document.querySelector('.treefile')");i++) await new Promise(r=>setTimeout(r,50));
+      await run("document.querySelector('.treefile[data-path*=Confirm]').click()");
+      for(let i=0;i<60 && !await run("!!document.querySelector('.difftable')");i++) await new Promise(r=>setTimeout(r,50));assert.ok(await run("!!document.querySelector('.difftable')"));await screen("files");
+    }
+    assert.ok(!await run("document.title.includes('unavailable')"));
+  }
+  for (const id of [1830,1828]) {
+    await page("pr.html?id="+id,".prLabels");
+    assert.equal(await run("!!$('reviewBar')"),false);
+  }
+  await page("pr.html?id=1841",".prLabels");
+  assert.match(await run("$('reviewBar').textContent"),/optional reviewer/);
+  await pickVote(5);
+  await submitVote();
+  await waitForPage("pr.html","#feedback:not(:empty)");
+  assert.equal(await ownVote(),5);
+  assert.match(await run("$('reviewBar').textContent"),/Approved with suggestions/);
+  console.log("Review bar passed: five votes, submit only, drafts, stale PR, permission failure, double submit, closed PRs, optional reviewer.");
+  await page("branches.html?show=pr",".branchrow");
+  assert.equal(await run("live"),false);
+  await run("$('newBranch').click()");
+  assert.equal(await run("document.activeElement.id"),"branchName");
+  assert.equal(await run("$('branchSource').value"),"develop");
+  assert.ok(await run("Array.from($('branchOptions').options).some(o=>o.value==='release/demo')"));
+  await screen("branch-form");
+  await run("$('cancelBranch').click()");
+  assert.equal(await run("$('branchDialog').open"),false);
+  await run("$('newBranch').click()");
+  const submitBranch = (name,base="develop") => run("$('branchName').value="+JSON.stringify(name)+";$('branchSource').value="+JSON.stringify(base)+";$('createBranch').click()");
+  for (const [name,from,reason] of [["bad..branch","main",/Invalid/],["main","develop",/already exists/],["fix","develop",/conflicts/],["feature/test","release/Demo",/not found/]]) {
+    await submitBranch(name,from);
+    assert.match(await run("$('branchError').textContent"),reason);
+    assert.equal(await run("$('branchDialog').open"),true);
+  }
+  await run("const createOriginal=api.createBranch;let calls=0,proceed;api.createBranch=async(...args)=>{calls++;await new Promise(r=>proceed=r);return createOriginal(...args)}");
+  await submitBranch("feature/AD-64371","refs/heads/release/demo");
+  await run("$('createBranch').click();$('cancelBranch').click()");
+  assert.equal(await run("calls"),1);
+  assert.equal(await run("$('branchDialog').open"),true);
+  await run("proceed()");
+  assert.equal(await run("$('branchDialog').open"),false);
+  assert.match(await run("$('feedback').textContent"),/Created .*feature\/AD-64371.*release\/demo/);
+  assert.equal(await run("document.querySelector('.branchrow .branch').textContent"),"feature/AD-64371");
+  const branchStats = await run("rows.filter(b=>['feature/AD-64371','release/demo'].includes(b.name)).map(({name,...stats})=>stats)");
+  assert.equal(branchStats.length,2);
+  assert.deepEqual(branchStats[0],branchStats[1]);
+  assert.equal(await run("new URL(document.querySelector('.branchrow .ghostlink').href).searchParams.get('source')"),"feature/AD-64371");
+  await page("release.html","#checkForm");
+  assert.equal(await run("api.branchTip('feature/AD-64371')"),"m1830merge");
+  assert.equal(await run("api.branchTip('release/demo')"),"m1830merge");
+  console.log("Branch creation passed: cancel, name checks, source, double submit, PR shortcut, persistence.");
+  assert.equal(await run("$('copyBranches').disabled"),true);
+  await run("document.querySelector('#tag').value='i18n';refresh()");
+  await run("let copiedBranches;Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{copiedBranches=text}}});$('copyBranches').click()");
+  const expectedBranches="fix/card-labels\nfeature/limits-l10n";
+  assert.equal(await run("copiedBranches"),expectedBranches);
+  assert.match(await run("$('feedback').textContent"),/2 source branches/);
+  await run("const initialRows=prs;prs=[...prs,prs[0],{...prs[1],sourceRefName:null}];draw();copiedBranches=null;$('copyBranches').click()");
+  assert.equal(await run("copiedBranches"),expectedBranches);
+  await run("prs=initialRows;$('show').value='merged';$('show').oninput();$('copyBranches').click()");
+  assert.equal(await run("copiedBranches"),"feature/limits-l10n");
+  await run("$('show').value='blocked';$('show').oninput()");
+  assert.equal(await run("$('copyBranches').disabled"),true);
+  await run("$('show').value='all';$('show').oninput();$('tag').value='different';$('tag').dispatchEvent(new Event('input'))");
+  assert.equal(await run("$('copyBranches').disabled"),true);
+  await run("$('tag').value='i18n';$('tag').dispatchEvent(new Event('input'));navigator.clipboard.writeText=async()=>{throw Error('Denied')};$('copyBranches').click()");
+  assert.equal(await run("$('branchList').hidden"),false);
+  assert.equal(await run("$('branchList').value"),expectedBranches);
+  await run("refresh()");
+  console.log("Copy branches passed: source names, ordering, duplicates, filters, empty results, stale tag, clipboard fallback.");
+  await run("document.querySelector('#checklist').open=true;document.querySelector('#items').value='i18n, #1842, #1830, AD-999'");
+  const verifyBranch = name => run("branchInput.value="+JSON.stringify(name)+";branchInput.oninput();checkItems()");
+  const branchLabels=()=>run("Array.from(document.querySelectorAll('#rows .branchResult'),b=>b.textContent)");
+  await verifyBranch("refs/heads/release/demo");
+  assert.deepEqual(await branchLabels(),["Not in branch","Merged"]);
+  await verifyBranch("feature/AD-64371");
+  assert.deepEqual(await branchLabels(),["Not in branch","Merged"]);
+  assert.equal(await run("document.querySelectorAll('#checkRows .branchResult').length"),4);
+  assert.match(await run("document.querySelector('#branchReport').textContent"),/3 PRs checked/);
+  await screen("release");
+  await verifyBranch("main");
+  assert.deepEqual(await branchLabels(),["Not in branch","Not in branch"]);
+  await verifyBranch("feature/transfer-confirmation");
+  assert.deepEqual(await branchLabels(),["Source present","Not in branch"]);
+  await verifyBranch("release/missing");
+  assert.deepEqual(await branchLabels(),[]);
+  assert.match(await run("document.querySelector('#branchReport').textContent"),/not found/);
+  await run("const realContains = api.containsCommit;api.containsCommit = async()=>{throw Error('Access denied')};branchInput.value='main';checkItems()");
+  assert.deepEqual(await branchLabels(),["Unknown","Unknown"]);
+  await run("api.containsCommit=realContains; const realTip=api.branchTip;let resolveTip;api.branchTip=()=>new Promise(resolve=>resolveTip=resolve);const stale=checkItems();api.branchTip=realTip");
+  await verifyBranch("main");
+  await run("resolveTip('m1830merge');stale");
+  assert.deepEqual(await branchLabels(),["Not in branch","Not in branch"]);
+  await run("sampleData().branches['release/next']='newTip';sampleData().parents.newTip='m1830merge';saveSample()");
+  await verifyBranch("release/next");
+  assert.deepEqual(await branchLabels(),["Not in branch","Merged"]);
+  console.log("Release checks passed: multiple matches, PR number, ancestry, wrong branch, open PR, unknown, stale result.");
+  await page("release.html?tag=hotfix","#rows .rowactions");
+  await run("$('addPRs').click()");
+  await waitForPage("index.html",".prsummary");
+  assert.equal(await run("$('bulkTag').value"),"hotfix");
+  assert.equal(await run("$('bulkbar').hidden"),false);
+  assert.equal(await run("$('bulkAdd').disabled"),true);
+  assert.equal(await run("document.querySelector('[data-id=\"1841\"] .pick').disabled"),true);
+  await run("query.value='#1842, #1841, #1839';query.dispatchEvent(new Event('input'));$('pickAll').click()");
+  assert.equal(await run("$('pickedCount').textContent"),"2 selected");
+  await run("const addOriginal=api.addLabel;api.addLabel=(id,tag)=>{if(id===1839)throw Error('Access denied');return addOriginal(id,tag)};$('bulkAdd').click()");
+  assert.match(await run("$('feedback').textContent"),/#1839.*Access denied/);
+  assert.equal(await run("$('pickedCount').textContent"),"1 selected");
+  await run("api.addLabel=addOriginal;$('bulkAdd').click()");
+  await waitForPage("release.html","#rows .rowactions");
+  assert.equal(await run("$('tag').value"),"hotfix");
+  assert.deepEqual(await run("prs.map(pr=>pr.pullRequestId)"),[1839,1841,1842]);
+  await run("$('tag').value='  ';$('addPRs').click()");
+  assert.equal(await run("document.activeElement.id"),"tag");
+  await run("$('tag').value='release/Dec + QA';$('tag').dispatchEvent(new Event('input'));$('addPRs').click()");
+  await waitForPage("index.html",".prsummary");
+  assert.equal(await run("document.querySelector('#releaseTarget code').textContent"),"release/Dec + QA");
+  await run("$('status').value='completed';$('status').dispatchEvent(new Event('change'))");
+  await waitForPage("index.html",'[data-id="1830"] .pick');
+  await run("$('pickAll').click()");
+  assert.equal(await run("$('pickedCount').textContent"),"1 selected");
+  await run("$('bulkAdd').click()");
+  await waitForPage("release.html","#rows .rowactions");
+  assert.equal(await run("$('tag').value"),"release/Dec + QA");
+  await run("const originalList=api.list;api.list=async status=>(await originalList(status)).map(pr=>{delete pr.labels;return pr});refresh()");
+  assert.deepEqual(await run("prs.map(pr=>pr.pullRequestId)"),[1830]);
+  console.log("Add PRs from inbox passed: release context, skip tagged, multi-select, partial failure, retry, return.");
+  await page("index.html",".prsummary");await run("document.querySelector('#themeToggle').click()");
+  await screen("dark");
+  await size(390,844); await screen("mobile");
+  if(label!=="before"){
+    const measurements=[];
+    for(const [name,url,selector] of [["Inbox","index.html",".prsummary"],["Add PRs","index.html?releaseTag=release%2F2026-12-30","#bulkbar:not([hidden])"],["Branches","branches.html",".branchrow"],["Release","release.html","#checkForm"],...tabs.map(([n,u])=>[n,u,"#tabs [aria-current]"])]) {
+      await page(url,selector);await run("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))");
+      if(name==="Overview"){
+        await pickVote(-5);
+        await screen("branches-mobile");
+        await run("document.querySelector('.prLabels [aria-label^=\"Edit label\"]').click()");
+        await run("document.querySelector('.prLabels').scrollIntoView({block:'center'})");
+        await screen("labels-mobile");
+      }
+      if(name==="Branches"){
+        await run("$('newBranch').click()");
+        assert.ok(await run("$('branchDialog').scrollWidth <= $('branchDialog').clientWidth"));
+        await screen("branch-mobile");
+        await run("$('cancelBranch').click()");
+      }
+      const width=await run("document.documentElement.scrollWidth-document.documentElement.clientWidth");
+      if(width>1)measurements.push({name,width,elements:await run("Array.from(document.querySelectorAll('main *')).filter(e=>e.getBoundingClientRect().right>document.documentElement.clientWidth+1 && e.offsetWidth).slice(0,6).map(e=>e.tagName+'.'+e.className)")});
+    }
+    console.log("Mobile overflow",measurements);assert.equal(measurements.length,0);
+  }
+  console.log(JSON.stringify({count,pages:tabs.map(it=>it[0]),overflow:await run("document.documentElement.scrollWidth-innerWidth"),errors}));
+  assert.equal(errors.length,0);
+}finally{clearTimeout(timeout);proc.kill();}
+

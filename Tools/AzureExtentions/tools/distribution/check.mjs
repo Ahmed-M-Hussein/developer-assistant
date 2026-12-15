@@ -1,0 +1,161 @@
+// Run the ZIP against synthetic Azure responses, with external requests blocked.
+import assert from "node:assert/strict";
+import { spawn, execFileSync } from "node:child_process";
+import { readFileSync, mkdtempDisposableSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { once } from "node:events";
+import { createHash } from "node:crypto";
+import { setTimeout as pause } from "node:timers/promises";
+
+const output = fileURLToPath(new URL("../../outputs/",import.meta.url));
+const {version} = JSON.parse(readFileSync(join(output,"review-inbox","manifest.json")));
+const archive = join(output,"private-distribution","Azure-Review-Desk-" + version + ".zip");
+assert.equal(createHash("sha256").update(readFileSync(archive)).digest("hex"),readFileSync(archive+".sha256","utf8").split(" ")[0]);
+const entries = execFileSync("unzip",["-Z1",archive],{encoding:"utf8"}).trim().split("\n");
+assert.deepEqual(entries,["app.js","branches.html","icon-128.png","icon-16.png","icon-32.png","icon-48.png","index.html","manifest.json","open.js","pr.html","release.html","settings.html","style.css","theme.js"]);
+using temp = mkdtempDisposableSync(join(tmpdir(),"review-package-"));
+const extension = join(temp.path,"extension");
+execFileSync("unzip",["-q",archive,"-d",extension]);
+const chrome = spawn(process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",[
+  "--headless=new","--user-data-dir="+join(temp.path,"profile"),"--no-first-run","--disable-sync",
+  "--disable-background-networking","--host-resolver-rules=MAP * ~NOTFOUND",
+  "--remote-debugging-pipe","--enable-unsafe-extension-debugging","about:blank"
+],{stdio:["ignore","ignore","ignore","pipe","pipe"]});
+let seq=0, buffer="", sessionId;
+const requests = new Map(), errors=[];
+chrome.stdio[4].setEncoding("utf8");
+chrome.stdio[4].on("data",chunk=>{
+  buffer+=chunk;
+  while(buffer.includes("\0")){
+    const end=buffer.indexOf("\0"), msg=JSON.parse(buffer.slice(0,end));
+    buffer=buffer.slice(end+1);
+    if(msg.method==="Runtime.exceptionThrown") errors.push(msg.params.exceptionDetails.exception?.description);
+    requests.get(msg.id)?.(msg);
+    requests.delete(msg.id);
+  }
+});
+function send(method,params={}) {
+  return new Promise((resolve,reject)=>{
+    const id=++seq;
+    requests.set(id,m=>m.error ? reject(Error(method+" "+m.error.message)) : resolve(m.result));
+    chrome.stdio[3].write(JSON.stringify({id,method,params,sessionId})+"\0");
+  });
+}
+async function run(expression) {
+  const response=await send("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});
+  if(response.exceptionDetails) throw Error(response.exceptionDetails.exception.description);
+  return response.result.value;
+}
+function fixtures() {
+  const user={id:"sample",displayName:"Reviewer",providerDisplayName:"Reviewer"};
+  const pr={pullRequestId:42,title:"Sample PR OPS-42 and DF-7",status:"active",createdBy:user,creationDate:"2026-01-01",
+    sourceRefName:"refs/heads/feature/demo",targetRefName:"refs/heads/main",repository:{project:{id:"project"}},
+    lastMergeSourceCommit:{commitId:"abc"},labels:[{name:"demo"}],reviewers:[{...user,vote:0}]};
+  const tip = "a".repeat(40);
+  const branches = new Set(JSON.parse(window.sessionStorage?.getItem("fixture.branches") || '["main","feature/demo"]'));
+  if(window.chrome?.permissions) chrome.permissions.request=async()=>true;
+  window.fetch=async (url,options={})=>{
+    const {pathname:p,searchParams:q}=new URL(url);
+    if(options.method==="PUT" && p.endsWith("/reviewers/sample")){
+      pr.reviewers[0].vote=JSON.parse(options.body).vote;
+      return Response.json(pr.reviewers[0]);
+    }
+    if(options.method==="POST" && p.endsWith("/refs")){
+      const [{name,oldObjectId,newObjectId}] = JSON.parse(options.body);
+      if (oldObjectId !== "0".repeat(40) || newObjectId !== tip || name !== "refs/heads/feature/from-demo") throw Error("Unexpected branch creation");
+      branches.add(name.slice("refs/heads/".length));
+      window.sessionStorage?.setItem("fixture.branches",JSON.stringify([...branches]));
+      return Response.json({value:[{name,success:true}]});
+    }
+    if(options.method!=="GET") throw Error("Unexpected write to fixture");
+    if(p.endsWith("/connectionData")) return Response.json({authenticatedUser:user});
+    if(p.endsWith("/pullrequests/42")) return Response.json(pr);
+    if(p.endsWith("/pullrequests")) return Response.json({value:q.get("searchCriteria.status")==="active"?[pr]:[]});
+    if(p.endsWith("/stats/branches")) return Response.json({value:[...branches].map(name => ({name,isBaseVersion:name === "main",
+      aheadCount:name === "main" ? 0 : 2,behindCount:0,commit:{commitId:tip,comment:"Demo commit",author:{name:"Reviewer"}}}))});
+    if(p.endsWith("/refs")) return Response.json({value:[...branches].map(name => ({name:"refs/heads/" + name,objectId:tip}))});
+    if(p.endsWith("/mobile-app")) return Response.json({defaultBranch:"refs/heads/main"});
+    return Response.json({value:[]});
+  };
+}
+const timer=setTimeout(()=>{chrome.kill();process.exit(2)},30000);
+try {
+  const {id}=await send("Extensions.loadUnpacked",{path:extension});
+  const {targetId}=await send("Target.createTarget",{url:"about:blank"});
+  ({sessionId}=await send("Target.attachToTarget",{targetId,flatten:true}));
+  await send("Runtime.enable");
+  await send("Page.enable");
+  await send("Network.enable");
+  await send("Network.setBlockedURLs",{urls:["http://*","https://*"]});
+  await send("Page.addScriptToEvaluateOnNewDocument",{source:"("+fixtures.toString()+")()"});
+  async function page(path,selector){
+    const url="chrome-extension://"+id+"/"+path;
+    const {errorText}=await send("Page.navigate",{url});
+    assert.ok(!errorText,errorText);
+    for(let i=0;i<60;i++){
+      if(await run("location.pathname==="+JSON.stringify(new URL(url).pathname)+" && !!document.querySelector("+JSON.stringify(selector)+")")) return;
+      await pause(50);
+    }
+    throw Error(path+" missing "+selector+" "+errors.join()+" "+await run("document.body.innerText.slice(-300)"));
+  }
+  // Without a server URL, every page sends the user to Settings (and stops its scripts with an error).
+  await send("Page.navigate",{url:"chrome-extension://"+id+"/index.html"});
+  for(let i=0;i<60 && !await run("location.pathname==='/settings.html' && !!document.querySelector('#serverForm')");i++) await pause(50);
+  assert.equal(await run("location.pathname"),"/settings.html");
+  errors.length=0;
+  await run("document.querySelector('#serverUrl').value='https://azure.invalid/tfs/';document.querySelector('#defaultProject').value='Mobile';document.querySelector('#defaultRepository').value='mobile-app';document.querySelector('#serverForm').requestSubmit()");
+  for(let i=0;i<60 && !/Saved/.test(await run("document.querySelector('#serverStatus').textContent"));i++) await pause(50);
+  assert.deepEqual(await run("JSON.parse(localStorage.getItem('reviewDesk.settings'))"),{server:"https://azure.invalid/tfs",c:"DefaultCollection",p:"Mobile",r:"mobile-app"});
+  await page("index.html",".prsummary");
+  assert.equal(await run("chrome.runtime.getManifest().version"),version);
+  assert.equal(await run("document.querySelector('#mode').textContent"),"Repository view");
+  assert.equal(await run("document.styleSheets.length"),1);
+  const branchLinks = await run("Array.from(document.querySelectorAll('.inboxRowMain .prBranches a'),a=>new URL(a.href).searchParams.get('branch'))");
+  assert.deepEqual(branchLinks,["feature/demo","main"]);
+  await run("Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copiedBranch=text}}});document.querySelector('.inboxRowMain .prBranch button').click()");
+  assert.equal(await run("window.copiedBranch"),"feature/demo");
+  await page("settings.html","#addPattern");
+  await run("document.querySelector('#addPattern').click();const fields=document.querySelectorAll('.ticketRuleRow:last-child input');fields[0].value='OPS-';fields[1].value='https://example.invalid/browse';document.querySelector('#ticketForm').requestSubmit()");
+  assert.match(await run("document.querySelector('#ticketStatus').textContent"),/Saved/);
+  await page("settings.html","#ticketRows input");
+  assert.deepEqual(await run("Array.from(document.querySelectorAll('#ticketRows input'),i=>i.value).slice(-2)"),["OPS","https://example.invalid/browse/"]);
+  await page("pr.html?id=42",".prLabels");
+  assert.equal(await run("new URL(document.querySelector('#byline .prBranches a').href).searchParams.get('branch')"),"feature/demo");
+  assert.deepEqual(await run("Array.from(document.querySelectorAll('#title a'),a=>a.href)"),["https://example.invalid/browse/OPS-42"]);
+  await page("pr.html?id=42&view=Edit+PR","#reviewBar button");
+  await run("document.querySelector('#reviewBar input').click();document.querySelector('#reviewBar button').click()");
+  await pause(100);
+  assert.match(await run("document.querySelector('#reviewBar').innerText"),/Vote recorded/);
+  await page("branches.html",".branchrow");
+  await run("document.querySelector('#newBranch').click()");
+  assert.equal(await run("document.querySelector('#branchSource').value"),"main");
+  await run("document.querySelector('#cancelBranch').click();document.querySelector('[aria-label=\"Actions for feature/demo\"]').click();Array.from(document.querySelectorAll('[aria-label=\"Branch actions for feature/demo\"] button')).find(b=>b.textContent===\"New branch\").click()");
+  assert.equal(await run("document.querySelector('#branchSource').value"),"feature/demo");
+  await page("branches.html?branch=feature%2Fdemo&q=demo&sort=name","#branchDetail .historyRow");
+  assert.equal(await run("document.querySelector('#branchesTitle').textContent"),"feature/demo");
+  assert.equal(await run("document.querySelector('#branchList').hidden"),true);
+  assert.match(await run("document.querySelector('#branchDetail').textContent"),/2 ahead.*Demo commit.*#42.*From this branch/);
+  assert.equal(await run("new URL(document.querySelector('#allBranches').href).searchParams.get('q')"),"demo");
+  await run("document.querySelector('#newBranch').click()");
+  assert.equal(await run("document.querySelector('#branchSource').value"),"feature/demo");
+  await run("document.querySelector('#branchName').value='feature/from-demo';document.querySelector('#branchForm').requestSubmit()");
+  for(let i=0;i<60 && !await run("!!document.querySelector('#feedback a')");i++) await pause(50);
+  assert.equal(await run("new URL(document.querySelector('#feedback a').href).searchParams.get('branch')"),"feature/from-demo");
+  await page("branches.html?branch=feature%2Ffrom-demo","#branchDetail .prtools");
+  assert.equal(await run("document.querySelector('#branchesTitle').textContent"),"feature/from-demo");
+  await page("branches.html?branch=Feature%2Fdemo","#branchDetail .empty");
+  for(let i=0;i<60 && !await run("document.querySelector('#branchDetail').textContent.includes('was not found')");i++) await pause(50);
+  assert.match(await run("document.querySelector('#branchDetail').textContent"),/Branch “Feature\/demo” was not found/);
+  assert.equal(await run("document.querySelector('#newBranch').disabled"),true);
+  await page("release.html?tag=demo","#rows .rowactions");
+  assert.equal(await run("document.querySelector('#copyBranches').disabled"),false);
+  assert.deepEqual(errors,[]);
+  console.log("ZIP checksum and contents, Chrome installation, inbox branch controls, PR overview, simulated review, branch details and creation, and release passed.");
+} finally {
+  clearTimeout(timer);
+  const exit=once(chrome,"exit");
+  chrome.kill();
+  await exit;
+}

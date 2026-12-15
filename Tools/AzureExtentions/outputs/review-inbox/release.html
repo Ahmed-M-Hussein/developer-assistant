@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Releases · Azure Review Desk</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="desk.css"><script src="theme.js"></script>
+<script defer src="common.js"></script><script defer src="data.js"></script><script defer src="release.js"></script></head>
+<body><a class="skip" href="#main">Skip to content</a>
+<header><div class="bar">
+  <span class="brand"><span class="logomark" aria-hidden="true">⑂</span>Azure Review Desk</span>
+  <nav class="topnav" aria-label="Sections"><a id="prsLink">Pull requests</a><a id="branchesLink">Branches</a><a id="releasesLink" aria-current="page">Releases</a></nav>
+  <span id="mode"></span><button id="themeToggle" class="iconbtn" type="button"></button>
+</div></header>
+<main id="main" tabindex="-1">
+<div class="heading">
+  <div><p class="crumb" id="crumb"></p><h1>Release <span id="repoName"></span></h1></div>
+  <nav class="headactions">
+    <button id="copyBranches" type="button" disabled title="Copy the visible PRs’ source branches, one per line">Copy branches</button>
+    <button id="notes" type="button">Copy release notes</button>
+    <a id="addPRs" class="ghostlink">+ Add PRs from inbox</a>
+  </nav>
+</div>
+<form class="searchbar" id="tagForm">
+  <input id="tag" list="tagList" autocomplete="off" aria-label="Release tag" placeholder="release/2026-12-30" style="flex:1;min-width:260px">
+  <datalist id="tagList"></datalist>
+  <button type="submit" class="primary">Open release</button>
+  <select id="show" aria-label="Show"><option value="all">All PRs</option><option value="ready">Ready to merge</option><option value="blocked">Blocked</option><option value="review">Waiting for review</option><option value="merged">Completed</option></select>
+  <button id="refresh" type="button" title="Refresh">↻</button>
+</form>
+<p id="feedback" role="status"></p>
+<textarea id="branchList" aria-label="Source branches to copy manually" rows="4" readonly hidden></textarea>
+<div id="summary"></div>
+<details id="checklist" class="checklist"><summary>Release checklist <span id="checkSummary" class="meta"></span></summary>
+  <form id="checkForm" class="checkform">
+    <label>Ticket IDs or PR numbers, separated by commas or new lines
+      <textarea id="items" rows="2" placeholder="AD-112, AD-114, #1842"></textarea></label>
+    <div class="toolbar branchcheck">
+      <label>Release branch
+        <input id="releaseBranch" list="branchOptions" autocomplete="off" placeholder="Choose a branch to check">
+      </label>
+      <datalist id="branchOptions"></datalist>
+      <button type="submit" class="primary" id="checkItemsButton">Check items</button>
+      <button id="addMissing" type="button" hidden>Add all missing PRs to release</button>
+    </div>
+    <div id="branchReport" class="meta" role="status"></div>
+    <span class="meta">Checks all tagged PRs and checklist matches against Git history. Cherry-picks can have different commit IDs. Reverted merges still appear in history.</span>
+  </form>
+  <table class="releasetable" id="checkTable" hidden><thead><tr><th>Item</th><th>Found</th><th>Release tag</th><th>Pull requests</th><th></th></tr></thead><tbody id="checkRows"></tbody></table>
+</details>
+<div class="bulkbar" id="bulkbar" hidden role="region" aria-label="Selected pull requests">
+  <strong id="pickedCount"></strong>
+  <button id="approve" type="button">Approve</button>
+  <button id="autocomplete" type="button" class="primary">Set auto-complete</button>
+  <button id="untag" type="button">Remove from release</button>
+  <button id="clear" type="button" class="ghost">Clear selection</button>
+</div>
+<section class="list"><table class="releasetable"><thead><tr>
+  <th><input type="checkbox" id="pickAll" aria-label="Select all shown pull requests"></th><th>Pull request</th><th>Target</th><th>Reviews</th><th>Checks</th><th>PR status</th><th id="branchHeading" hidden>Release branch</th><th></th>
+</tr></thead><tbody id="rows"></tbody></table></section>
+</main></body></html>
