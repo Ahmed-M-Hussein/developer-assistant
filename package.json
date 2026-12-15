@@ -1,0 +1,10 @@
+{
+  "name": "developer-assistant",
+  "private": true,
+  "description": "Developer tools monorepo. The root is a static GitHub Pages catalog.",
+  "workspaces": ["Tools/*"],
+  "scripts": {
+    "release-merger": "npm start -w release-merger",
+    "release-merger:package": "npm run package -w release-merger"
+  }
+}

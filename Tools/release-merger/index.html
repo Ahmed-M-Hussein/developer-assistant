@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Release Merger</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="renderer.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-merge" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="16" r="2"/><path d="M6 7v10M6 8c0 6 12 0 12 6"/></symbol>
+    <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M6 7v10M18 7c0 6-12 2-12 8"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 14 6-6 6 6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 10 6 6 6-6"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M6 18 18 6M8 6h10v10"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 4.8 2.6 18a1.5 1.5 0 0 0 1.3 2.2h16.2a1.5 1.5 0 0 0 1.3-2.2L13.7 4.8a2 2 0 0 0-3.4 0ZM12 9v4m0 3.5h.01"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m7 10 2 2-2 2m5 0h4"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10Zm0 0v7h7M8 14h8m-8 3h5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></symbol>
+    <symbol id="i-grip" viewBox="0 0 24 24"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/></symbol>
+  </svg>
+
+  <header class="titlebar">
+    <span class="app-icon"><svg aria-hidden="true"><use href="#i-merge"/></svg></span>
+    <h1>Release Merger</h1>
+    <span class="title-repo" id="repoLabel" hidden></span>
+    <span class="status" id="pill" role="status" aria-live="polite"><span class="status-dot"></span><span id="pillLabel">Planning</span></span>
+  </header>
+
+  <main class="workspace">
+    <aside class="setup" aria-labelledby="setupTitle">
+      <div class="setup-scroll">
+        <h2 id="setupTitle">Merge setup</h2>
+        <div class="config-fields">
+          <div class="field-group">
+            <label for="repo">Repository</label>
+            <div class="field">
+              <input type="text" id="repo" placeholder="/path/to/repository" spellcheck="false" aria-describedby="repoInfo">
+              <button type="button" id="pick"><svg aria-hidden="true"><use href="#i-folder"/></svg> Choose</button>
+            </div>
+            <p class="field-info" id="repoInfo" aria-live="polite" hidden></p>
+          </div>
+          <div class="field-group">
+            <label for="release">Release branch</label>
+            <div class="input-icon">
+              <svg aria-hidden="true"><use href="#i-branch"/></svg>
+              <input type="text" id="release" list="branchList" placeholder="e.g. release/2.4.0" spellcheck="false">
+            </div>
+          </div>
+        </div>
+        <section class="queue-section" aria-labelledby="queueTitle">
+          <div class="queue-heading">
+            <h3 id="queueTitle">Branches to merge <span id="count" class="count">0</span></h3>
+            <button class="text-button" type="button" id="multi">Add multiple</button>
+          </div>
+          <div class="field">
+            <input type="text" id="add" list="branchList" placeholder="Enter a branch name" spellcheck="false" aria-label="Branch to add" aria-describedby="queueHint">
+            <button type="button" id="addBtn"><svg aria-hidden="true"><use href="#i-plus"/></svg> Add</button>
+          </div>
+          <p class="field-info" id="queueHint">Type a name or paste a list.</p>
+          <ol class="queue" id="queue" aria-label="Queued branches" hidden></ol>
+          <div class="queue-footer" id="queueFooter" hidden>
+            <p>Drag or use the arrows to reorder.</p>
+            <button class="text-button neutral" type="button" id="clearAll">Clear queue</button>
+          </div>
+        </section>
+      </div>
+      <div class="setup-footer">
+        <label class="toggle"><input type="checkbox" id="fetch" role="switch" checked><span class="switch" aria-hidden="true"></span> Fetch from remotes</label>
+        <p class="inline-error" id="startError" role="alert" hidden></p>
+        <button class="primary start" type="button" id="start" aria-describedby="startHint">
+          <svg aria-hidden="true"><use href="#i-merge"/></svg><span id="startLabel">Start merge</span><svg class="end-icon" aria-hidden="true"><use href="#i-arrow"/></svg>
+        </button>
+        <p id="startHint"></p>
+        <span class="sr-only" id="queueNotice" role="status"></span>
+      </div>
+    </aside>
+
+    <section class="workspace-view" aria-labelledby="viewTitle">
+      <div class="view-content">
+        <div class="view-heading">
+          <div>
+            <h2 id="viewTitle">Release plan</h2>
+            <p id="viewDescription">Review your branches in the order they’ll merge.</p>
+          </div>
+          <button class="danger" type="button" id="abort" hidden>Stop run</button>
+          <button type="button" id="reset" hidden>New run</button>
+        </div>
+
+        <section class="card conflict-card" id="conflict" aria-labelledby="conflictTitle" hidden>
+          <div class="conflict-heading">
+            <span class="conflict-icon"><svg aria-hidden="true"><use href="#i-alert"/></svg></span>
+            <div><h3 id="conflictTitle">Merge conflict</h3><p id="conflictBranch" class="mono"></p></div>
+          </div>
+          <p>Resolve and save these files in VS Code, then select Continue. Release Merger will commit your changes or detect the merge commit if you already made one.</p>
+          <p class="inline-error" id="conflictErr" role="alert" hidden></p>
+          <ul class="files" id="files" aria-label="Conflicting files"></ul>
+          <div class="actions">
+            <button class="primary" type="button" id="continue"><span id="continueLabel">Continue</span> <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+            <button type="button" id="openVs">Open in VS Code <svg aria-hidden="true"><use href="#i-arrow-up-right"/></svg></button>
+            <button class="text-button neutral" type="button" id="skip">Skip branch</button>
+          </div>
+        </section>
+
+        <section class="route" aria-label="Merge destination" id="route">
+          <div class="route-source">
+            <span class="route-label">Merge queue</span>
+            <span class="route-value" id="routeSources">0 branches</span>
+          </div>
+          <div class="route-track" aria-hidden="true">
+            <span class="track-top"></span><span class="track-middle"></span><span class="track-bottom"></span><span class="track-out"></span>
+            <span class="track-node"><svg><use href="#i-merge"/></svg></span>
+          </div>
+          <div class="route-target">
+            <span class="route-icon"><svg aria-hidden="true"><use href="#i-branch"/></svg></span>
+            <div><span class="route-label">Release branch</span><strong id="routeTarget" class="route-value">Choose a branch</strong></div>
+          </div>
+        </section>
+
+        <div class="card banner" id="banner" role="status" hidden>
+          <svg aria-hidden="true"><use id="bannerIcon" href="#i-check"/></svg><p id="bannerText"></p>
+        </div>
+
+        <section class="card order-card" aria-labelledby="orderTitle">
+          <div class="card-heading">
+            <svg aria-hidden="true"><use href="#i-list"/></svg>
+            <h3 id="orderTitle">Merge order</h3>
+            <span class="card-meta" id="orderCount">0 branches</span>
+            <label class="toggle follow-toggle" id="followControl" hidden>
+              <input type="checkbox" id="followMerge" role="switch" aria-controls="timeline" checked>
+              <span class="switch" aria-hidden="true"></span> Follow merge
+            </label>
+          </div>
+          <div class="run-progress" id="runProgress" hidden>
+            <span id="progressLabel"></span>
+            <progress id="progress" value="0" max="1" aria-labelledby="progressLabel"></progress>
+            <ul class="stats">
+              <li><b id="stMerged">0</b> merged or up to date</li>
+              <li><b id="stLeft">0</b> <span id="leftLabel">remaining</span></li>
+              <li id="skippedStat" hidden><b id="stSkipped">0</b> skipped</li>
+              <li id="cancelledStat" hidden><b id="stCancelled">0</b> cancelled</li>
+              <li id="failedStat" hidden><b id="stFailed">0</b> failed</li>
+            </ul>
+          </div>
+          <div class="order-empty" id="orderEmpty">
+            <span class="empty-icon"><svg aria-hidden="true"><use href="#i-branch"/></svg></span>
+            <strong>No branches in the queue</strong>
+            <p>Add branches in Merge setup to preview their order here.</p>
+          </div>
+          <ol class="timeline" id="timeline" aria-labelledby="orderTitle" tabindex="0" hidden></ol>
+        </section>
+
+        <details class="card activity" id="activity" hidden>
+          <summary class="card-heading">
+            <svg aria-hidden="true"><use href="#i-terminal"/></svg><span class="activity-title">Activity log</span>
+            <span class="card-meta" id="logCount"></span><svg class="disclosure" aria-hidden="true"><use href="#i-down"/></svg>
+          </summary>
+          <div class="log-list" id="log" tabindex="0" aria-label="Git activity messages"></div>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <datalist id="branchList"></datalist>
+
+  <dialog class="dialog picker" id="picker" aria-labelledby="pickerTitle">
+    <div class="dialog-header">
+      <div class="dialog-heading">
+        <div><h2 id="pickerTitle">Add branches</h2><p id="pickerRepo"></p></div>
+        <button class="square quiet" type="button" id="pickerClose" aria-label="Close branch picker"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="tabs" role="group" aria-label="Branch entry method">
+        <button type="button" data-tab="select" aria-pressed="true">Browse repository</button>
+        <button type="button" data-tab="paste" aria-pressed="false">Paste a list</button>
+      </div>
+    </div>
+    <div class="dialog-body" id="selectPane">
+      <div class="input-icon">
+        <svg aria-hidden="true"><use href="#i-search"/></svg>
+        <input type="search" id="pickSearch" placeholder="Search branches" aria-label="Search branches" spellcheck="false" autofocus>
+      </div>
+      <div class="pick-toolbar">
+        <span id="pickCount"></span>
+        <button class="text-button" type="button" id="pickAll">Select visible</button>
+      </div>
+      <div class="picker-list" id="pickList"></div>
+    </div>
+    <div class="dialog-body" id="pastePane" hidden>
+      <label for="pasteBox" class="paste-label">Branch names</label>
+      <textarea id="pasteBox" placeholder="feature/payments&#10;feature/notifications&#10;fix/checkout" aria-describedby="pasteHint" spellcheck="false"></textarea>
+      <p class="field-info" id="pasteHint">Separate branches with spaces, commas, or new lines.</p>
+      <p class="field-info" id="pasteSummary" aria-live="polite" hidden></p>
+      <ul class="picker-list paste-preview" id="pastePreview" hidden></ul>
+    </div>
+    <div class="dialog-footer">
+      <span class="selection" id="selection" aria-live="polite"></span>
+      <button type="button" id="pickCancel">Cancel</button>
+      <button class="primary" type="button" id="pickAdd">Add branches</button>
+    </div>
+  </dialog>
+
+  <dialog class="dialog confirm-dialog" id="confirmation" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+    <form method="dialog">
+      <div class="dialog-header">
+        <h2 id="confirmTitle"></h2>
+        <p id="confirmText"></p>
+      </div>
+      <div class="dialog-footer">
+        <button value="cancel" autofocus>Cancel</button>
+        <button class="danger" id="confirmAction" value="confirm"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <p class="toast" id="toast" role="alert" hidden></p>
+</body>
+</html>
