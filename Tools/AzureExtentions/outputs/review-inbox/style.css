@@ -312,3 +312,12 @@ pre.code{margin:0;padding:12px;overflow:auto;max-height:65vh;border:1px solid va
 .chip.label{display:inline-block;color:var(--fg-muted)}
 .mergeline{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.retarget form.toolbar{margin:8px 0!important}.retarget form.toolbar input{width:240px!important}
 .retarget.compact{display:contents}.retarget.compact form.toolbar{flex-basis:100%;margin:4px 0 0!important;align-items:flex-end}
+.blametable{width:100%;border-collapse:collapse;table-layout:fixed}
+.blametable col.who{width:260px}.blametable col.num{width:52px}
+.blametable td{padding:0 10px;white-space:pre-wrap;word-break:break-all;vertical-align:top}
+.blametable td.num{padding:0 8px;text-align:right;color:var(--fg-subtle);user-select:none;white-space:nowrap}
+.blametable tr.blockstart td{border-top:1px solid var(--border-muted)}
+.blametable td.who{background:var(--bg-subtle);border-right:1px solid var(--border-muted);font-family:var(--sans,inherit);padding:4px 10px;white-space:normal;word-break:normal}
+.blametable .whotop{display:flex;justify-content:space-between;gap:8px}.blametable .whotop strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.blametable .whomsg{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg-muted)}
+.blametable .sha{font-family:var(--mono)}

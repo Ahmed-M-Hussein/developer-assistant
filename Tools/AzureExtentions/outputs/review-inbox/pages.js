@@ -123,6 +123,24 @@ async function compareFile(target, path, originalPath, kind, beforeCommit, after
   if (before.large || after.large) { target.append(element("p","File too large to compare here.","muted"),link("Open in Azure DevOps ↗",azurePR(prId,"Files",{path}),true)); return {after:null,stats:null}; }
   return {after:after.text,stats:showComparison(target,before.text,after.text,prefs,hooks)};
 }
+// Blame for path at commit, built from its history: the REST API has no blame endpoint.
+// ponytail: walks the last 30 commits that touched the file; older lines go to the 30th. Raise the cap if teams need deeper history.
+async function blameFile(target, path, commit) {
+  const commits = await api.history(path,commit,30);
+  if (!commits.length) throw Error("No history found for this file.");
+  const contents = [], versions = [];
+  await runAll(commits.map((_,i) => i),async i => { contents[i] = await api.content(path,commits[i].commitId); },6);
+  for (const content of contents) {
+    if (!content || content.binary || content.large) {
+      if (!versions.length) { target.append(element("p",content?.binary ? "Binary file: no blame." : "File too large to blame here.","muted")); return; }
+      break;
+    }
+    versions.push(content);
+  }
+  const owners = blameLines(versions);
+  if (versions.length === 30 || versions.length < commits.length) target.append(element("p","Showing the last " + versions.length + " commits that changed this file; older lines are attributed to the oldest of them.","meta"));
+  target.append(renderBlame(versions[0].text,owners,commits,sha => repo + "/commit/" + sha));
+}
 // ---------- Files ----------
 // Bitbucket-style: folder tree on the left; the selected file's diff on the right.
 const changeLetter = change => { const t = String(change.changeType); return t.includes("rename") ? "R" : t.includes("add") ? "A" : t.includes("delete") ? "D" : "M"; };
@@ -203,12 +221,15 @@ async function files(pr) {
     const flag = element("span",null,"flag");
     const actions = element("span",null,"cardtools");
     const comment = element("button","Comment","small"); comment.type = "button";
+    const blame = element("button","Blame","small"); blame.type = "button"; blame.setAttribute("aria-pressed","false");
+    blame.hidden = String(change.changeType).includes("delete") || imagePattern.test(path);
     const reviewLabel = element("label",null,"check"), reviewBox = element("input");
     reviewBox.type = "checkbox"; reviewLabel.append(reviewBox," Reviewed");
-    actions.append(comment,copyButton(absolute(prPage(prId,"Files",{base,target,path})),"Copy link"),link("Azure ↗",azurePR(prId,"Files",{path}),true),reviewLabel);
+    actions.append(comment,blame,copyButton(absolute(prPage(prId,"Files",{base,target,path})),"Copy link"),link("Azure ↗",azurePR(prId,"Files",{path}),true),reviewLabel);
     head.append(name,stats,flag,actions);
-    const body = element("div",null,"cardbody");
-    card.append(head,body);
+    const body = element("div",null,"cardbody"), blameBody = element("div",null,"cardbody");
+    blameBody.hidden = true;
+    card.append(head,body,blameBody);
     Object.assign(card,{change,body,stats,flag,reviewBox,comment,loaded:false,after:null});
     reviewBox.onchange = () => {
       if (reviewBox.checked) reviewed[path] = fileVersion(change); else delete reviewed[path];
@@ -216,6 +237,19 @@ async function files(pr) {
       refreshStatus();
     };
     comment.onclick = () => openComment(card,"R",1,null);
+    let blameLoaded = false;
+    blame.onclick = async () => {
+      const on = blameBody.hidden;
+      blame.setAttribute("aria-pressed",String(on));
+      blame.textContent = on ? "Diff" : "Blame";
+      blameBody.hidden = !on; body.hidden = on;
+      if (!on || blameLoaded) return;
+      blameLoaded = true;
+      blameBody.replaceChildren(loader("Loading blame…"));
+      const holder = element("div");
+      try { await blameFile(holder,path,afterCommit); blameBody.replaceChildren(holder); }
+      catch (error) { blameLoaded = false; blameBody.replaceChildren(element("p",error.message,"warning")); }
+    };
     return card;
   }
   async function loadCard(card) {

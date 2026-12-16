@@ -98,11 +98,17 @@ try {
   await run("document.querySelector('textarea').value='Review line 1';document.querySelector('form').requestSubmit()");
   await nav("Discussion",".thread");
   assert.match(await run("document.querySelector('.thread').textContent"),/Review line 1/);
+  await nav("Files",".treefile");
+  await run("document.querySelector('.treefile[data-path=\"/src/session/expiry.ts\"]').click()");
+  for(let i=0;i<40 && !(await run("!!document.querySelector('.cardhead button[aria-pressed]:not([hidden])')"));i++) await new Promise(r=>setTimeout(r,50));
+  await run("document.querySelector('.cardhead button[aria-pressed]').click()");
+  for(let i=0;i<40 && !(await run("!!document.querySelector('.blametable')"));i++) await new Promise(r=>setTimeout(r,50));
+  assert.deepEqual(await run("Array.from(document.querySelectorAll('.blametable td.who strong'),e=>e.textContent+':'+e.closest('td').rowSpan)"),["Dana:1","Sara:4"]);
   await nav("Updates",".historyRow"); await nav("Policies",".historyRow"); await nav("Commits",".historyRow");
   for(const name of ["Reviewers","Lifecycle","Vote","Edit PR"]) await nav(name,"#dialogBody form");
   await visit(new URL("pr.html?create=1",pageURL).href,"form");
   await run("['feature/sample','develop','Sample creation'].forEach((s,i)=>document.querySelectorAll('form input')[i].value=s);document.querySelector('form').requestSubmit()");
   for(let i=0;i<30 && !(await run("!!document.querySelector('.overviewGrid')"));i++) await new Promise(r=>setTimeout(r,50));
   assert.equal(await run("document.querySelector('h1').textContent"),"Sample creation");
-  console.log("Chrome passed: internal PR navigation, diffs, inline discussion, history, policies, management pages and sample PR creation.");
+  console.log("Chrome passed: internal PR navigation, diffs, blame, inline discussion, history, policies, management pages and sample PR creation.");
 } finally {clearTimeout(watchdog);proc.kill();}

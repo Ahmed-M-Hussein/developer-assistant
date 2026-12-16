@@ -264,6 +264,19 @@ const api = {
     if (item.content.length > 1500000) return {large:true};
     return {text:item.content};
   },
+  // Commits that touched path, newest first, starting at commit. Renames are not followed.
+  async history(path, commit, top) {
+    if (!live) {
+      const db = sampleData(), known = db.prs.flatMap(p => p.commits), list = [];
+      for (let sha = commit; sha && list.length < top; sha = db.parents[sha]) {
+        const text = sampleFiles(sha)[path], parent = db.parents[sha];
+        if (text == null) break;
+        if (!parent || sampleFiles(parent)[path] !== text) list.push(known.find(c => c.commitId === sha) || {commitId:sha,comment:"Initial import",author:{name:"Sara",date:new Date(Date.now() - 30 * 86400000).toISOString()}});
+      }
+      return list;
+    }
+    return (await ado(apiUrl(repositoryApi + "/commits",{"searchCriteria.itemPath":path,"searchCriteria.itemVersion.versionType":"commit","searchCriteria.itemVersion.version":commit,"searchCriteria.$top":top}))).value;
+  },
   async image(path, commit) {
     if (!commit) return null;
     if (!live) {

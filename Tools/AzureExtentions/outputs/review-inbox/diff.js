@@ -173,3 +173,53 @@ function diffPrefsBar(prefs, onChange) {
   bar.append(layout,box("Ignore whitespace","ignoreWhitespace"),box("Collapse unchanged lines","collapse"));
   return bar;
 }
+// ---------- blame ----------
+const textLines = text => text === "" ? [] : text.replace(/\r\n/g,"\n").replace(/\n$/,"").split("\n");
+// Origin of each line of versions[0].text, as an index into versions ([{text}] newest first, one per commit that
+// touched the file). A line belongs to the newest version whose older neighbour lacks it; lines still present in the
+// oldest version belong to it.
+function blameLines(versions) {
+  const owners = new Array(textLines(versions[0].text).length).fill(versions.length - 1);
+  let pos = new Map(owners.map((_,i) => [i + 1,i])); // line number in versions[v] -> line index in versions[0]
+  for (let v = 0; v < versions.length - 1 && pos.size; v++) {
+    const rows = diffRows(versions[v + 1].text,versions[v].text,false);
+    if (!rows) { for (const i of pos.values()) owners[i] = v; return owners; }
+    const older = new Map();
+    for (const row of rows) {
+      if (!pos.has(row.b)) continue;
+      if (row.type === "+") owners[pos.get(row.b)] = v;
+      else if (row.type === " ") older.set(row.a,pos.get(row.b));
+    }
+    pos = older;
+  }
+  return owners;
+}
+// Bitbucket-style blame: commit author, date and message on the left of each block of lines from that commit.
+function renderBlame(text, owners, commits, commitHref) {
+  const table = element("table",null,"code blametable");
+  const cols = element("colgroup");
+  for (const kind of ["who","num",""]) cols.append(element("col",null,kind));
+  const body = element("tbody");
+  table.append(cols,body);
+  textLines(text).forEach((line,i) => {
+    const tr = element("tr");
+    if (i === 0 || owners[i] !== owners[i - 1]) {
+      let span = 1;
+      while (owners[i + span] === owners[i]) span++;
+      const c = commits[owners[i]], td = element("td",null,"who");
+      td.rowSpan = span;
+      tr.className = "blockstart";
+      const top = element("div",null,"whotop");
+      top.append(element("strong",c.author?.name || "Unknown"),element("span",displayDate(c.author?.date),"meta"));
+      const sha = link(c.commitId.slice(0,8),commitHref(c.commitId),true); sha.className = "sha";
+      const message = element("div",null,"whomsg");
+      message.append(sha," " + (c.comment || "").split("\n")[0]);
+      message.title = c.comment || "";
+      td.append(top,message);
+      tr.append(td);
+    }
+    tr.append(element("td",String(i + 1),"num"),element("td",line,"text"));
+    body.append(tr);
+  });
+  return table;
+}
