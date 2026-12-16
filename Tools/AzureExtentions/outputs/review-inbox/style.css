@@ -312,6 +312,8 @@ pre.code{margin:0;padding:12px;overflow:auto;max-height:65vh;border:1px solid va
 .chip.label{display:inline-block;color:var(--fg-muted)}
 .mergeline{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.retarget form.toolbar{margin:8px 0!important}.retarget form.toolbar input{width:240px!important}
 .retarget.compact{display:contents}.retarget.compact form.toolbar{flex-basis:100%;margin:4px 0 0!important;align-items:flex-end}
+.descfacts{display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
+.descfact b{font-weight:600}
 .blametable{width:100%;border-collapse:collapse;table-layout:fixed}
 .blametable col.who{width:260px}.blametable col.num{width:52px}
 .blametable td{padding:0 10px;white-space:pre-wrap;word-break:break-all;vertical-align:top}

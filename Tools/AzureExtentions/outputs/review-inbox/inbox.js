@@ -91,6 +91,7 @@ function drawDetail(pr) {
   for (const l of pr.labels || []) labels.append(labelChip(l.name));
   panel.append(top,ticketText("h2",pr.title),chip(pr),labels,
     element("p",(pr.createdBy?.displayName || "Unknown author") + " · created " + displayDate(pr.creationDate) + (pr.closedDate ? " · closed " + displayDate(pr.closedDate) : ""),"meta"),
+    descriptionFacts(pr) || "",
     element("h3","Branches"),prBranches(pr),
     element("h3","Description"),markdown(pr.description),element("h3","Reviewers"));
   for (const r of pr.reviewers || []) {
@@ -154,6 +155,8 @@ function draw() {
       tags.append(tag);
     }
     summary.append(top,ticketText("strong",pr.title,true),tags,element("span",(pr.createdBy?.displayName || "Unknown") + " · " + displayDate(pr.creationDate),"meta"));
+    const facts = descriptionFacts(pr,true);
+    if (facts) summary.append(facts);
     summary.onclick = () => { state.sel = String(pr.pullRequestId); writeState(); };
     const manage = element("button","Details","manage");
     manage.setAttribute("aria-label","Show details for PR #" + pr.pullRequestId);

@@ -100,11 +100,11 @@ try {
     }
     throw Error(path+" missing "+selector+" "+errors.join()+" "+await run("document.body.innerText.slice(-300)"));
   }
-  // Without a server URL, every page sends the user to Settings (and stops its scripts with an error).
+  // Without a server URL, every page sends the user to Settings before its scripts run, without logging an error.
   await send("Page.navigate",{url:"chrome-extension://"+id+"/index.html"});
   for(let i=0;i<60 && !await run("location.pathname==='/settings.html' && !!document.querySelector('#serverForm')");i++) await pause(50);
   assert.equal(await run("location.pathname"),"/settings.html");
-  errors.length=0;
+  assert.deepEqual(errors,[]);
   await run("document.querySelector('#serverUrl').value='https://azure.invalid/tfs/';document.querySelector('#defaultProject').value='Mobile';document.querySelector('#defaultRepository').value='mobile-app';document.querySelector('#serverForm').requestSubmit()");
   for(let i=0;i<60 && !/Saved/.test(await run("document.querySelector('#serverStatus').textContent"));i++) await pause(50);
   assert.deepEqual(await run("JSON.parse(localStorage.getItem('reviewDesk.settings'))"),{server:"https://azure.invalid/tfs",c:"DefaultCollection",p:"Mobile",r:"mobile-app"});

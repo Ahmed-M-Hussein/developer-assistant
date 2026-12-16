@@ -2,21 +2,63 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Settings · Azure Review Desk</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="desk.css"><script src="theme.js"></script>
 <script defer src="common.js"></script><script defer src="data.js"></script><script defer src="settings.js"></script></head>
-<body><header><div class="bar"><span class="brand">Azure Review Desk</span>
-<nav class="topnav" aria-label="Sections"><a id="backInbox">Pull requests</a></nav>
+<body><a class="skip" href="#main">Skip to content</a>
+<header><div class="bar"><span class="brand"><span class="logomark" aria-hidden="true">⑂</span>Azure Review Desk</span>
+<nav class="topnav" aria-label="Sections"><a id="backInbox">Pull requests</a><a id="branchesLink">Branches</a><a id="releasesLink">Releases</a></nav>
 <button id="themeToggle" class="iconbtn" type="button"></button></div></header>
-<main><div class="heading"><h1>Settings</h1></div>
-<section class="paper prpage"><h2>Azure DevOps connection</h2>
-<p class="muted">Base URL of your Azure DevOps server or organization, for example https://dev.azure.com or https://tfs.example.com/tfs. Sign in to Azure DevOps in this browser; requests use your session.</p>
+<main id="main" class="settings">
+<div class="settingshead"><h1>Settings</h1>
+<p class="lede">Connect to Azure DevOps and choose how pull requests are shown. Everything is saved in this browser only.</p></div>
+<div class="settingslayout">
+<nav class="settingsnav" aria-label="Settings sections">
+<a href="#connection"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span>Connection<small>Server and default repository</small></span></a>
+<a href="#tickets"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4zM4 15v4h16v-4"/></svg><span>Ticket links<small>Turn keys like AD-123 into links</small></span></a>
+<a href="#fields"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9"/></svg><span>Description fields<small>Show values from PR descriptions</small></span></a>
+<a href="#backup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-4-4 4 4 4-4M5 19h14"/></svg><span>Export and import<small>Move settings between browsers</small></span></a>
+</nav>
+<div class="settingsbody">
+
+<section class="setcard" id="connection" aria-labelledby="connectionTitle">
+<div class="setcardhead"><h2 id="connectionTitle">Azure DevOps connection</h2>
+<p>Sign in to Azure DevOps in this browser. Requests use that session; no password or token is stored here.</p></div>
 <form id="serverForm">
-<label>Azure DevOps base URL<input id="serverUrl" type="url" required placeholder="https://dev.azure.com"></label>
-<label>Collection or organization<input id="defaultCollection" required placeholder="DefaultCollection"></label>
-<label>Default project<input id="defaultProject" required></label>
-<label>Default repository<input id="defaultRepository" required></label>
-<div class="toolbar"><button class="primary" type="submit">Save connection</button></div>
-<p id="serverStatus" role="status"></p></form></section>
-<section class="paper prpage"><h2>Ticket links</h2>
-<p class="muted">Add a prefix and its tracker base URL. For example, AD and https://tracker.example/browse/ turn AD-123 into https://tracker.example/browse/AD-123.</p>
-<form id="ticketForm"><div id="ticketRows"></div>
-<div class="toolbar"><button id="addPattern" type="button">Add pattern</button><button class="primary" type="submit">Save settings</button></div>
-<p id="ticketStatus" role="status"></p></form></section></main></body></html>
+<div class="fieldgrid">
+<label class="wide"><span>Base URL</span><input id="serverUrl" type="url" required placeholder="https://dev.azure.com" autocomplete="url">
+<small>Your organization or server, for example https://dev.azure.com or https://tfs.example.com/tfs.</small></label>
+<label><span>Collection or organization</span><input id="defaultCollection" required placeholder="DefaultCollection"></label>
+<label><span>Default project</span><input id="defaultProject" required placeholder="Mobile"></label>
+<label class="wide"><span>Default repository</span><input id="defaultRepository" required placeholder="mobile-app">
+<small>Opened first; switch repositories any time from the header.</small></label>
+</div>
+<div class="setcardfoot"><p id="serverStatus" role="status"></p><button class="primary" type="submit">Save connection</button></div>
+</form></section>
+
+<section class="setcard" id="tickets" aria-labelledby="ticketsTitle">
+<div class="setcardhead"><h2 id="ticketsTitle">Ticket links</h2>
+<p>Pair each ticket prefix with its tracker URL. The key is added to the end, so <code>AD</code> and <code>https://tracker.example/browse/</code> link AD-123 to <code>…/browse/AD-123</code>.</p></div>
+<form id="ticketForm">
+<div class="ticketlist"><div class="tickethead" aria-hidden="true"><span>Prefix</span><span>Tracker base URL</span><span></span></div>
+<div id="ticketRows"></div></div>
+<button id="addPattern" class="addrow" type="button">+ Add pattern</button>
+<div class="setcardfoot"><p id="ticketStatus" role="status"></p><button class="primary" type="submit">Save ticket links</button></div>
+</form></section>
+
+<section class="setcard" id="fields" aria-labelledby="fieldsTitle">
+<div class="setcardhead"><h2 id="fieldsTitle">Description fields</h2>
+<p>Values to pick out of PR descriptions and show on the pull request list and PR page. A line like <code>Original Author: Jane</code> shows as <b>Original Author: Jane</b>.</p></div>
+<form id="fieldsForm">
+<label><span>Field names, one per line</span><textarea id="descriptionFields" rows="4" placeholder="Original Author"></textarea></label>
+<div class="setcardfoot"><p id="fieldsStatus" role="status"></p><button class="primary" type="submit">Save fields</button></div>
+</form></section>
+
+<section class="setcard" id="backup" aria-labelledby="backupTitle">
+<div class="setcardhead"><h2 id="backupTitle">Export and import</h2>
+<p>Save the connection, ticket links and description fields to a JSON file, or load them from one. Review marks and saved searches stay in this browser.</p></div>
+<div class="backupgrid">
+<button id="exportSettings" class="backupbtn" type="button"><b>Export settings</b><small>Download a .json file</small></button>
+<button id="importSettings" class="backupbtn" type="button"><b>Import settings</b><small>Load a file you exported</small></button>
+<input id="importFile" type="file" accept=".json,application/json" hidden></div>
+<div class="setcardfoot"><p id="backupStatus" role="status"></p></div>
+</section>
+
+</div></div></main></body></html>

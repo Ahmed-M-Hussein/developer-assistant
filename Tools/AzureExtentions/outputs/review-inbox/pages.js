@@ -56,6 +56,8 @@ async function overview(pr) {
   next.append(element("span","NEXT ACTION","eyebrow"),element("strong",action),element("p",why),element("p","Owner: " + owner,"meta"));
   root.append(next);
   const grid = element("div",null,"overviewGrid"), info = element("section"), side = element("section");
+  const facts = descriptionFacts(pr,false,"");
+  if (facts) info.append(element("h3","Details"),facts);
   info.append(element("h3","Description"),markdown(pr.description),element("h3","Merge direction"),element("p",branch(pr.sourceRefName) + " → " + branch(pr.targetRefName),"branch"));
   if (pr.mergeStatus) {
     info.append(element("h3","Merge check"));

@@ -10,10 +10,6 @@ const settings = (() => {
 })();
 const server = settings.server || (live ? "" : "https://azure.example");
 const defaultRepo = live ? {c:settings.c,p:settings.p,r:settings.r} : {c:"DefaultCollection",p:"Mobile",r:"mobile-app"};
-if (live && !server && !location.pathname.endsWith("/settings.html")) {
-  location.replace("settings.html");
-  throw Error("Set the Azure DevOps URL in Settings.");
-}
 const repoContext = (() => {
   const query = new URLSearchParams(location.search);
   let saved = {};
@@ -126,6 +122,33 @@ function loadTicketRules() {
 }
 const ticketBases = new Map(loadTicketRules().map(({prefix,base}) => [prefix,base]));
 const ticketPattern = /(^|[^a-z0-9])(([a-z][a-z0-9]*)-\d+)(?![a-z0-9])/gi;
+// Description fields: names set in Settings (e.g. "Original Author") are read from lines like
+// "- **Original Author:** Jane (jane@example.com)" or "Original Author: Jane" in the PR description.
+const descriptionFieldsKey = "reviewDesk.descriptionFields";
+function loadDescriptionFields() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(descriptionFieldsKey));
+    if (Array.isArray(saved)) return saved.filter(name => typeof name === "string" && name.trim()).map(name => name.trim());
+  } catch {}
+  return [];
+}
+const descriptionPatterns = loadDescriptionFields().map(name => [name,
+  new RegExp("^[\\s>*_+-]*" + name.replace(/[.*+?^${}()|[\]\\]/g,"\\$&") + "[*_\\s]*:[*_\\s]*(.+)$","im")]);
+function descriptionValues(text) {
+  return descriptionPatterns.map(([name,pattern]) => [name,(text || "").match(pattern)?.[1].replace(/\*\*|__/g,"").trim()]).filter(([,value]) => value);
+}
+// One line per found field, or null when none are configured or found.
+function descriptionFacts(pr, insideLink, cls = "meta") {
+  const found = descriptionValues(pr.description);
+  if (!found.length) return null;
+  const box = element("span",null,"descfacts " + cls);
+  for (const [name,value] of found) {
+    const line = element("span",null,"descfact");
+    line.append(element("b",name + ": "),withTickets(value,insideLink));
+    box.append(line);
+  }
+  return box;
+}
 const settingsNav = document.querySelector(".topnav");
 if (settingsNav) {
   const settingsLink = link("Settings",repoLink("settings.html"));

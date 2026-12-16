@@ -1,4 +1,14 @@
 "use strict";
+// Before any Azure DevOps URL is saved, the installed extension can only show Settings. This runs before the page's
+// deferred scripts are parsed, so stopping the load here keeps them from running (and from failing without a server).
+(() => {
+  let server = "";
+  try { server = JSON.parse(localStorage.getItem("reviewDesk.settings"))?.server; } catch {}
+  if (location.protocol === "chrome-extension:" && !server && !location.pathname.endsWith("/settings.html")) {
+    stop();
+    location.replace("settings.html");
+  }
+})();
 // Light/dark theme. Follows the system until the user picks one with the header toggle.
 // Loaded without defer so the theme is set before the page paints (no flash).
 (() => {
