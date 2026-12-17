@@ -171,11 +171,23 @@ function visiblePRs() {
 
 function updateBranchCopy() {
   $("branchList").hidden = true;
-  $("copyBranches").disabled = !loadedTag || loadedTag !== tag() || !visiblePRs().some(pr => branch(pr.sourceRefName));
+  $("copyBranches").disabled = $("toMerger").disabled = !loadedTag || loadedTag !== tag() || !visiblePRs().some(pr => branch(pr.sourceRefName));
 }
 $("tag").addEventListener("input",updateBranchCopy);
+const sourceBranches = () => [...new Set(visiblePRs().map(pr => branch(pr.sourceRefName)).filter(Boolean))];
+// Hands the branches to the Release Merger desktop app through its release-merger:// link.
+$("toMerger").onclick = () => {
+  const names = sourceBranches();
+  if (!loadedTag || loadedTag !== tag() || !names.length) return;
+  const query = new URLSearchParams();
+  const release = branch(branchInput.value.trim());
+  if (release) query.set("release",release);
+  for (const name of names) query.append("branch",name);
+  location.href = "release-merger://add?" + query;
+  $("feedback").textContent = "Sent " + names.length + (names.length === 1 ? " branch" : " branches") + " to Release Merger. If nothing opens, install the app and open it once.";
+};
 $("copyBranches").onclick = async () => {
-  const names = [...new Set(visiblePRs().map(pr => branch(pr.sourceRefName)).filter(Boolean))];
+  const names = sourceBranches();
   if (!loadedTag || loadedTag !== tag() || !names.length) return;
   const text = names.join("\n");
   const list = $("branchList");

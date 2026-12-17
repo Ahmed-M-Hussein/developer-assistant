@@ -8,5 +8,6 @@ const call = async (name, arg) => {
 
 contextBridge.exposeInMainWorld('api', {
   call,
+  onImport: (fn) => ipcRenderer.on('import', (_e, d) => fn(d)),
   onState: (fn) => ipcRenderer.on('state', (_e, s) => fn(s)),
 });

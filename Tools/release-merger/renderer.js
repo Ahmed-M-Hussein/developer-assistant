@@ -635,6 +635,15 @@ function receiveState(next) {
   }
 }
 
+// Branches sent from Azure Review Desk (release-merger:// link).
+window.api.onImport(({ release, branches }) => {
+  if (locked()) return toast('A merge is running. Finish or stop it before adding branches.');
+  if (release) {
+    cfg.release = release; // keep the local name: checking out origin/<x> would detach HEAD
+    $('release').value = cfg.release;
+  }
+  addBranches(branches.map((name) => resolveRef(name) || name));
+});
 window.api.onState(receiveState);
 render();
 loadBranches();

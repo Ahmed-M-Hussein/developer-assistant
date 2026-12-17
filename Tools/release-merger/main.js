@@ -262,6 +262,37 @@ for (const [name, fn] of Object.entries(handlers)) {
   });
 }
 
+// release-merger://add?release=<branch>&branch=<a>&branch=<b> (sent by Azure Review Desk) queues branches in the UI.
+const PROTOCOL = 'release-merger';
+let pendingImport = null;
+function handleUrl(url) {
+  let u;
+  try { u = new URL(url); } catch { return; }
+  if (u.protocol !== PROTOCOL + ':') return;
+  const branches = u.searchParams.getAll('branch').map((b) => b.trim()).filter(Boolean);
+  if (!branches.length) return;
+  const data = { release: (u.searchParams.get('release') || '').trim(), branches };
+  if (win && !win.isDestroyed() && !win.webContents.isLoading()) {
+    win.webContents.send('import', data);
+    if (win.isMinimized()) win.restore();
+    win.focus();
+  } else pendingImport = data;
+}
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+  return; // CommonJS module scope: stops this second instance before it opens a window
+}
+app.on('second-instance', (_e, argv) => {
+  const url = argv.find((a) => a.startsWith(PROTOCOL + '://'));
+  if (url) handleUrl(url);
+  else if (win) win.focus();
+});
+app.on('open-url', (event, url) => { event.preventDefault(); handleUrl(url); });
+if (process.defaultApp) app.setAsDefaultProtocolClient(PROTOCOL, process.execPath, [path.resolve(process.argv[1])]);
+else app.setAsDefaultProtocolClient(PROTOCOL);
+const startUrl = process.argv.find((a) => a.startsWith(PROTOCOL + '://'));
+if (startUrl) handleUrl(startUrl);
+
 app.whenReady().then(() => {
   const windowBackground = () => nativeTheme.shouldUseDarkColors ? '#15131b' : '#f8f6fb';
   win = new BrowserWindow({
@@ -277,6 +308,10 @@ app.whenReady().then(() => {
     if (!win.isDestroyed()) win.setBackgroundColor(windowBackground());
   });
   win.loadFile('index.html');
+  win.webContents.on('did-finish-load', () => {
+    if (pendingImport) win.webContents.send('import', pendingImport);
+    pendingImport = null;
+  });
   win.webContents.setWindowOpenHandler(({ url }) => (shell.openExternal(url), { action: 'deny' }));
 });
 app.on('window-all-closed', () => app.quit());

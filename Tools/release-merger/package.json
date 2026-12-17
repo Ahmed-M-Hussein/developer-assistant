@@ -1,11 +1,11 @@
 {
   "name": "release-merger",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Merge a list of branches into a release branch, pausing on conflicts.",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "package": "electron-packager . \"Release Merger\" --platform=darwin --out=dist --overwrite --icon=build/icon.icns --app-bundle-id=local.release-merger --ignore=\"^/(dist|build)($|/)\" --osx-sign --osx-notarize.keychainProfile=release-merger"
+    "package": "electron-packager . \"Release Merger\" --platform=darwin --out=dist --overwrite --icon=build/icon.icns --app-bundle-id=local.release-merger --protocol=release-merger --protocol-name=\"Release Merger\" --ignore=\"^/(dist|build)($|/)\" --osx-sign --osx-notarize.keychainProfile=release-merger"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",
