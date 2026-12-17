@@ -25,6 +25,7 @@
     <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m7 10 2 2-2 2m5 0h4"/></symbol>
     <symbol id="i-file" viewBox="0 0 24 24"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10Zm0 0v7h7M8 14h8m-8 3h5"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4m0 10v4M3 12h4m10 0h4M6 6l2.5 2.5m7 7L18 18M6 18l2.5-2.5m7-7L18 6"/></symbol>
     <symbol id="i-grip" viewBox="0 0 24 24"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/></symbol>
   </svg>
 
@@ -33,6 +34,7 @@
     <h1>Release Merger</h1>
     <span class="title-repo" id="repoLabel" hidden></span>
     <span class="status" id="pill" role="status" aria-live="polite"><span class="status-dot"></span><span id="pillLabel">Planning</span></span>
+    <button class="title-button" type="button" id="aiOpen" aria-label="AI settings" title="AI settings"><svg aria-hidden="true"><use href="#i-spark"/></svg> AI</button>
   </header>
 
   <main class="workspace">
@@ -75,6 +77,8 @@
       </div>
       <div class="setup-footer">
         <label class="toggle"><input type="checkbox" id="fetch" role="switch" checked><span class="switch" aria-hidden="true"></span> Fetch from remotes</label>
+        <label class="toggle"><input type="checkbox" id="aiAuto" role="switch" aria-describedby="aiAutoHint"><span class="switch" aria-hidden="true"></span> Auto-merge with AI</label>
+        <p class="field-info" id="aiAutoHint"></p>
         <p class="inline-error" id="startError" role="alert" hidden></p>
         <button class="primary start" type="button" id="start" aria-describedby="startHint">
           <svg aria-hidden="true"><use href="#i-merge"/></svg><span id="startLabel">Start merge</span><svg class="end-icon" aria-hidden="true"><use href="#i-arrow"/></svg>
@@ -105,6 +109,7 @@
           <ul class="files" id="files" aria-label="Conflicting files"></ul>
           <div class="actions">
             <button class="primary" type="button" id="continue"><span id="continueLabel">Continue</span> <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+            <button type="button" id="aiResolve" hidden><svg aria-hidden="true"><use href="#i-spark"/></svg> <span id="aiResolveLabel">Resolve with AI</span></button>
             <button type="button" id="openVs">Open in VS Code <svg aria-hidden="true"><use href="#i-arrow-up-right"/></svg></button>
             <button class="text-button neutral" type="button" id="skip">Skip branch</button>
           </div>
@@ -216,6 +221,38 @@
       <div class="dialog-footer">
         <button value="cancel" autofocus>Cancel</button>
         <button class="danger" id="confirmAction" value="confirm"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="dialog confirm-dialog" id="aiDialog" aria-labelledby="aiTitle">
+    <form method="dialog" id="aiForm">
+      <div class="dialog-header">
+        <h2 id="aiTitle">AI conflict resolution</h2>
+        <p>When a merge conflicts, the conflicted files are sent to the provider you choose. Keys are encrypted with your system keychain.</p>
+      </div>
+      <div class="dialog-body config-fields">
+        <div class="field-group">
+          <label for="aiProvider">Provider</label>
+          <select id="aiProvider"></select>
+        </div>
+        <div class="field-group">
+          <label for="aiModel">Model</label>
+          <input type="text" id="aiModel" spellcheck="false">
+        </div>
+        <div class="field-group">
+          <label for="aiKey">API key</label>
+          <div class="field">
+            <input type="password" id="aiKey" autocomplete="off" spellcheck="false">
+            <button type="button" id="aiClearKey">Remove</button>
+          </div>
+          <p class="field-info" id="aiKeyInfo"></p>
+        </div>
+        <p class="inline-error" id="aiError" role="alert" hidden></p>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" value="cancel" id="aiCancel">Cancel</button>
+        <button class="primary" type="submit" id="aiSave">Save</button>
       </div>
     </form>
   </dialog>

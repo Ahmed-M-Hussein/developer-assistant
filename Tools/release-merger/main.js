@@ -3,6 +3,7 @@ const { app, BrowserWindow, ipcMain, dialog, shell, nativeTheme } = require('ele
 const fs = require('fs');
 const path = require('path');
 const { execFile, spawn } = require('child_process');
+const ai = require('./ai');
 
 // Apps launched from Finder get a minimal PATH; make sure git and `code` are found.
 if (process.platform !== 'win32') process.env.PATH = [process.env.PATH, '/usr/local/bin', '/opt/homebrew/bin', '/usr/bin'].join(':');
@@ -77,6 +78,7 @@ async function run() {
         }
       }
       log(`Conflict in ${files.length} file(s) while merging ${item.name}.`, 'warn');
+      if (state.aiAuto) return autoResolve(item);
       openInVSCode(repo, files);
       return;
     }
@@ -119,7 +121,8 @@ async function start({ repo, release, branches, fetch }) {
     throw new Error('Working tree has uncommitted changes. Commit or stash them first.');
 
   state = fresh();
-  Object.assign(state, { repo, release, status: 'running', items: branches.map((name) => ({ name, status: 'pending' })), current: 0 });
+  const aiSettings = ai.publicSettings();
+  Object.assign(state, { repo, release, aiAuto: aiSettings.auto && aiSettings.configured, status: 'running', items: branches.map((name) => ({ name, status: 'pending' })), current: 0 });
   emit();
 
   if (fetch) {
@@ -138,6 +141,48 @@ async function start({ repo, release, branches, fetch }) {
   if (!co.ok) return fail(`Checkout of ${release} failed: ${co.err}`);
   log(`Checked out ${release}.`, 'ok');
   run();
+}
+
+// Auto-merge with AI: resolve, commit, and keep going. Any failure pauses for manual resolution.
+async function autoResolve(item) {
+  state.status = 'running';
+  state.message = '';
+  log(`Resolving ${state.conflictFiles.length} file(s) with AI…`);
+  try {
+    const s = await resolveWithAi();
+    if (state.stopRequested) {
+      await abortConflict();
+      return finishStop();
+    }
+    log(`AI (${s.providers[s.provider].label} ${s.model}) resolved: ${state.conflictFiles.join(', ')}`, 'ok');
+    item.ai = true;
+    await finishMerge();
+  } catch (e) {
+    if (state.stopRequested) {
+      await abortConflict().catch(() => {});
+      return finishStop();
+    }
+    state.status = 'conflict';
+    state.continueError = `AI could not resolve this merge: ${e.message}`;
+    state.message = `Conflict merging ${item.name}. Fix the files in VS Code, then press Continue.`;
+    log(state.continueError, 'error');
+    openInVSCode(state.repo, state.conflictFiles);
+  }
+}
+
+function resolveWithAi() {
+  const item = state.items[state.current];
+  return ai.resolveConflicts({ repo: state.repo, files: state.conflictFiles, release: state.release, branch: item.name });
+}
+
+// Manual button: AI writes the files; the user reviews them, then presses Continue.
+async function aiResolve() {
+  if (state.status !== 'conflict') throw new Error('No conflict to resolve.');
+  const s = await resolveWithAi();
+  state.items[state.current].ai = true;
+  state.continueError = '';
+  log(`AI (${s.providers[s.provider].label} ${s.model}) resolved: ${state.conflictFiles.join(', ')}. Review, then Continue.`, 'ok');
+  openInVSCode(state.repo, state.conflictFiles);
 }
 
 async function cont() {
@@ -243,6 +288,9 @@ const handlers = {
   continue: cont,
   skip,
   abort,
+  aiResolve,
+  aiSettings: () => ai.publicSettings(),
+  aiSave: (s) => ai.saveSettings(s || {}),
   reset: () => { if (!busy()) state = fresh(); emit(); },
   branches: (repo) => listBranches(repo),
   openConflicts: () => state.repo && openInVSCode(state.repo, state.conflictFiles),

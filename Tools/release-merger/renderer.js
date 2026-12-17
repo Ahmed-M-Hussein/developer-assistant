@@ -26,6 +26,7 @@ const itemLabels = {
 const itemIcons = { merged: 'check', uptodate: 'check', conflict: 'alert', failed: 'x' };
 
 let state = { status: 'idle' };
+let ai = { configured: false, auto: false, keys: {}, providers: {} };
 let pendingAction = '';
 let startError = '';
 let conflictError = '';
@@ -66,7 +67,7 @@ async function runAction(name, arg) {
     return await window.api.call(name, arg);
   } catch (error) {
     if (name === 'start') startError = error.message;
-    else if (name === 'continue') conflictError = error.message;
+    else if (name === 'continue' || name === 'aiResolve') conflictError = error.message;
     else toast(error.message);
   } finally {
     pendingAction = '';
@@ -434,6 +435,67 @@ $('reset').addEventListener('click', async () => {
   await runAction('reset');
   if (!active()) $('release').focus();
 });
+$('aiResolve').addEventListener('click', () => {
+  conflictError = '';
+  runAction('aiResolve');
+});
+
+// AI settings
+async function loadAi() {
+  try {
+    ai = await window.api.call('aiSettings');
+  } catch (error) {
+    toast(error.message);
+  }
+  render();
+}
+async function saveAi(changes) {
+  ai = await window.api.call('aiSave', changes);
+  render();
+}
+$('aiAuto').addEventListener('change', () => saveAi({ auto: $('aiAuto').checked }).catch((error) => toast(error.message)));
+function renderAiKeyInfo() {
+  const provider = $('aiProvider').value;
+  const saved = ai.keys[provider];
+  setText('aiKeyInfo', saved ? 'A key is saved. Leave blank to keep it.' : `No ${ai.providers[provider].label} key saved.`);
+  $('aiKey').placeholder = saved ? '•••••••• (saved)' : 'Paste your API key';
+  $('aiClearKey').disabled = !saved;
+}
+$('aiOpen').addEventListener('click', async () => {
+  await loadAi();
+  $('aiProvider').innerHTML = Object.entries(ai.providers)
+    .map(([id, { label }]) => `<option value="${esc(id)}">${esc(label)}${id === 'openai' ? ' (GPT / Codex)' : ''}</option>`).join('');
+  $('aiProvider').value = ai.provider;
+  $('aiModel').value = ai.model;
+  $('aiKey').value = '';
+  showMessage('aiError', '');
+  renderAiKeyInfo();
+  $('aiDialog').showModal();
+});
+$('aiProvider').addEventListener('change', () => {
+  $('aiModel').value = ai.providers[$('aiProvider').value].model;
+  renderAiKeyInfo();
+});
+$('aiCancel').addEventListener('click', () => $('aiDialog').close());
+$('aiClearKey').addEventListener('click', async () => {
+  try {
+    await saveAi({ provider: $('aiProvider').value, clearKey: true });
+    renderAiKeyInfo();
+  } catch (error) {
+    showMessage('aiError', error.message);
+  }
+});
+$('aiForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  try {
+    await saveAi({ provider: $('aiProvider').value, model: $('aiModel').value || ai.providers[$('aiProvider').value].model, apiKey: $('aiKey').value });
+    $('aiDialog').close();
+    toast(ai.configured ? 'AI settings saved.' : 'Saved. Add an API key to use AI resolution.');
+  } catch (error) {
+    showMessage('aiError', error.message);
+  }
+});
+
 $('openVs').addEventListener('click', () => runAction('openConflicts'));
 $('files').addEventListener('click', (event) => {
   const fileButton = event.target.closest('[data-file]');
@@ -460,6 +522,11 @@ function renderSetup() {
   $('pick').disabled = disabled || pendingAction === 'pickRepo';
   $('addBtn').disabled = disabled || !typed;
   $('clearAll').disabled = disabled || !count;
+  $('aiAuto').checked = ai.auto;
+  $('aiAuto').disabled = disabled || !ai.configured;
+  setText('aiAutoHint', !ai.configured ? 'Add an API key in AI settings to let AI resolve conflicts.'
+    : ai.auto ? `Conflicts are resolved by ${ai.providers[ai.provider].label} and committed automatically.`
+    : `Conflicts pause for you. ${ai.providers[ai.provider].label} can still resolve them on request.`);
   $('start').disabled = Boolean(pendingAction) || disabled || !repo || !cfg.release || (!count && !typed);
   renderQueue();
 }
@@ -477,13 +544,13 @@ function renderTimeline(items, isActive) {
   $('orderEmpty').hidden = items.length > 0;
   timeline.hidden = !items.length;
   timeline.classList.toggle('live', isActive);
-  const rows = items.map(({ name, status, resolved }, index) => {
+  const rows = items.map(({ name, status, resolved, ai: aiDone }, index) => {
     const current = index === state.current && ['merging', 'conflict'].includes(status);
     const label = state.status === 'error' && status === 'pending' ? 'Not run' : itemLabels[status];
     return `<li class="step s-${status}${current ? ' active' : ''}" ${current ? 'aria-current="step"' : ''}>
       <span class="ordinal">${isActive && itemIcons[status] ? icon(itemIcons[status]) : index + 1}</span>
       <code class="mono">${esc(name)}</code>
-      ${isActive ? `<span class="tag">${resolved ? 'Merged after conflict' : label}</span>` : ''}
+      ${isActive ? `<span class="tag">${resolved ? (aiDone ? 'Merged by AI' : 'Merged after conflict') : label}</span>` : ''}
     </li>`;
   });
   if (rows.length !== lastTimeline.length) {
@@ -547,7 +614,9 @@ function renderConflict() {
   setText('conflictBranch', state.items[state.current]?.name || '');
   showMessage('conflictErr', state.continueError || conflictError);
   setText('continueLabel', pendingAction === 'continue' ? 'Continuing…' : 'Continue');
-  for (const id of ['continue', 'skip', 'openVs']) $(id).disabled = Boolean(pendingAction);
+  setText('aiResolveLabel', pendingAction === 'aiResolve' ? 'Resolving…' : 'Resolve with AI');
+  $('aiResolve').hidden = !ai.configured;
+  for (const id of ['continue', 'skip', 'openVs', 'aiResolve']) $(id).disabled = Boolean(pendingAction);
   const files = JSON.stringify(state.conflictFiles);
   if (files === lastFiles) return;
   lastFiles = files;
@@ -647,4 +716,5 @@ window.api.onImport(({ release, branches }) => {
 window.api.onState(receiveState);
 render();
 loadBranches();
+loadAi();
 window.api.call('state').then(receiveState).catch((error) => toast(error.message));

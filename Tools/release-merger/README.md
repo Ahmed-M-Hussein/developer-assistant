@@ -9,6 +9,15 @@ npm install
 npm run release-merger
 ```
 
+## AI conflict resolution
+
+Select **AI** in the title bar to choose a provider (Claude or OpenAI, including Codex models), a model, and an API key. Keys are encrypted with the system keychain (Electron `safeStorage`) and never reach the page.
+
+- **Resolve with AI** on the conflict card: the AI rewrites the conflicted files, they open in VS Code for review, then you select Continue.
+- **Auto-merge with AI** in Merge setup: conflicts are resolved and committed without stopping. If the AI can't resolve a file (binary, deleted on one side, over 300 KB, or markers left), the run pauses for manual resolution as usual.
+
+Conflicted file contents are sent to the chosen provider.
+
 ## Package as a macOS app
 
 ```bash

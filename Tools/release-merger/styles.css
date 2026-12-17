@@ -113,6 +113,7 @@ svg { width: 1.125rem; height: 1.125rem; flex: none; fill: none; stroke: current
   background: linear-gradient(145deg, #d7c4ff, #a68aea);
 }
 .app-icon svg { width: 1.125rem; height: 1.125rem; stroke-width: 2; }
+.title-button { -webkit-app-region: no-drag; min-height: 2rem; padding: .25rem .625rem; }
 .titlebar h1 { font-size: .875rem; font-weight: 680; letter-spacing: -.015em; white-space: nowrap; }
 .title-repo {
   min-width: 0;
@@ -155,7 +156,7 @@ svg { width: 1.125rem; height: 1.125rem; flex: none; fill: none; stroke: current
 .field > button { flex: none; }
 .input-icon { position: relative; }
 .input-icon > svg { position: absolute; inset: .6875rem auto auto .6875rem; color: var(--secondary); pointer-events: none; }
-input:is([type=text], [type=search]), textarea {
+input:is([type=text], [type=search], [type=password]), select, textarea {
   width: 100%;
   min-height: 2.5rem;
   border: 1px solid var(--control-line);

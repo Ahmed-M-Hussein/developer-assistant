@@ -11,5 +11,9 @@
     "@electron/packager": "^20.3.1",
     "electron": "^45.7.0"
   },
-  "productName": "Release Merger"
+  "productName": "Release Merger",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
+    "openai": "^7.77.0"
+  }
 }
