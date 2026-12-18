@@ -17,6 +17,10 @@
     li { padding: 5px; }
     li::marker { color: #4fd6c9; }
     code { overflow-wrap: anywhere; }
+    figure { margin: 20px 0 28px; }
+    figure a { display: block; border-radius: 14px; cursor: zoom-in; }
+    figure img { display: block; width: 100%; height: auto; border-radius: inherit; outline: 1px solid #3a344a; }
+    figcaption { margin-top: 10px; color: #c6bfd4; font-size: .9rem; }
   </style>
 </head>
 <body>
@@ -28,15 +32,32 @@
     <h2>Connect your devices</h2>
     <p><a href="index.html">Download NitroHub</a> for Windows and your mobile device. Open the Windows companion, then tap <strong>Add device</strong> in the mobile app and scan the pairing QR code.</p>
     <h2>Create the workflow on Windows</h2>
-    <p>Open <strong>Workflows</strong>, select <strong>+ Add Workflow</strong> and name it <strong>Check project</strong>. Replace <code>C:\work\app</code> with your project folder. Add each line as a separate <strong>Run command</strong> step using <strong>Custom Command</strong>. Keep the steps in order.</p>
+    <p>In NitroHub Agent, open <strong>Workflows</strong>, select <strong>+ Add Workflow</strong> and name it <strong>Check project</strong>.</p>
+    <figure>
+      <a href="windows-add.jpg"><img src="windows-add.jpg" width="1280" height="891" alt="Windows Add Workflow dialog with the Name field and Add Step button"></a>
+      <figcaption>Select <strong>+ Add Step</strong> once for each command. The Windows example shows a single step called Echo branch.</figcaption>
+    </figure>
+    <p>Choose <strong>Run command</strong> and <strong>Custom Command</strong> for each step. Replace <code>C:\work\app</code> with your project folder and enter the commands in this order.</p>
     <ol>
       <li><code>npm --prefix "C:\work\app" run lint</code></li>
       <li><code>npm --prefix "C:\work\app" test</code></li>
       <li><code>npm --prefix "C:\work\app" run build</code></li>
     </ol>
     <p>Select <strong>Save Workflow</strong>.</p>
+    <figure>
+      <a href="windows-saved.jpg"><img src="windows-saved.jpg" width="1280" height="891" alt="Windows agent showing the Workflow created confirmation and a saved workflow with an Edit button"></a>
+      <figcaption>Look for <strong>Workflow created</strong>. Your saved workflow should list all three steps. Select <strong>Edit</strong> to change them.</figcaption>
+    </figure>
     <h2>Run or queue it from your device</h2>
-    <p>Open <strong>Workflows</strong> on the paired device and select <strong>Check project</strong>. Tap <strong>Run</strong> to start immediately or <strong>+ Queue</strong> to run it after other queued work.</p>
+    <p>Open <strong>Workflow</strong> on the paired device and select <strong>Check project</strong>. Tap <strong>Run</strong> to start immediately or <strong>+ Queue</strong> to run it after other queued work.</p>
+    <figure>
+      <a href="mobile-run.png"><img src="mobile-run.png" width="1395" height="915" alt="Check project in the mobile app with all three steps ready and Run at the top right"></a>
+      <figcaption>Before you tap <strong>Run</strong>, check the command and folder for each step. Tap any screenshot to enlarge it.</figcaption>
+    </figure>
+    <figure>
+      <a href="mobile-running.png"><img src="mobile-running.png" width="1395" height="915" alt="Running workflow with lint complete, tests in progress and build pending"></a>
+      <figcaption>In this demo, lint has passed and the tests are running. Tap <strong>Stop</strong> to cancel the run.</figcaption>
+    </figure>
     <p>If a step fails, open its output to find the error. Fix the issue on your PC, then tap <strong>Retry step</strong> to repeat that step or <strong>Restart</strong> to run all three checks again.</p>
   </main>
 </body>
