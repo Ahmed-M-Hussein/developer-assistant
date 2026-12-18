@@ -10,7 +10,7 @@ A monorepo of small tools for everyday developer work.
 | --- | --- |
 | [Release Merger](Tools/release-merger) | Desktop app (macOS, Windows, Linux) that merges a list of branches into a release branch, pausing on conflicts. |
 | [Azure Review Desk](Tools/AzureExtentions) | Chrome and Firefox extension to search, review and complete Azure DevOps pull requests. |
-| [NitroHub](https://ahmed-m-hussein.github.io/NitroHub.io/download.html) | Turn your phone or tablet into a control deck for your Mac or Windows PC. |
+| [NitroHub](https://ahmed-m-hussein.github.io/NitroHub.io/download.html) | Turn your phone or tablet into a control deck for your Mac or Windows PC. [Learn how to use workflows](https://ahmed-m-hussein.github.io/developer-assistant/Tools/nitrohub/workflows.html). |
 
 ## Layout
 
