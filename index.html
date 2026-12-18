@@ -80,8 +80,6 @@
     .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; }
     .card p.note { margin: 14px 0 0; font-size: .8rem; color: var(--dim); }
 
-    .soon { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; min-height: 220px; height: 100%; padding: 28px; border: 1px dashed var(--line-2); border-radius: 22px; color: var(--dim); text-align: center; font-size: .95rem; }
-    .soon svg { width: 26px; height: 26px; color: var(--violet); }
 
     footer { padding: 32px 0 48px; border-top: 1px solid var(--line); color: var(--dim); font-size: .88rem; }
   </style>
@@ -93,7 +91,6 @@
     <symbol id="i-down" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></symbol>
-    <symbol id="i-plus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 5v14M5 12h14"/></symbol>
   </svg>
 
   <nav aria-label="Main">
@@ -166,7 +163,25 @@
           </article>
         </li>
         <li>
-          <div class="soon"><svg><use href="#i-plus"/></svg>More tools on the way</div>
+          <article class="card">
+            <div class="card-head">
+              <img src="Tools/nitrohub/appIcon.png" alt="">
+              <div>
+                <h3>NitroHub</h3>
+                <div class="tags"><span class="tag">iOS</span><span class="tag">Android</span><span class="tag">macOS</span><span class="tag">Windows</span></div>
+              </div>
+            </div>
+            <p>Turn your phone or tablet into a control deck for your Mac or Windows PC.</p>
+            <ul>
+              <li><svg><use href="#i-check"/></svg><span>Run builds and tests with a tap</span></li>
+              <li><svg><use href="#i-check"/></svg><span>Track system activity with live widgets</span></li>
+              <li><svg><use href="#i-check"/></svg><span>Group shortcuts into profiles for each project</span></li>
+            </ul>
+            <div class="actions">
+              <a class="btn primary" href="Tools/nitrohub/"><svg class="i"><use href="#i-down"/></svg>Download NitroHub</a>
+            </div>
+            <p class="note">Choose the mobile app for your device and the companion for your computer.</p>
+          </article>
         </li>
       </ul>
     </div>
