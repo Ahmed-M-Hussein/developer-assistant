@@ -116,10 +116,19 @@ function updateRepo() {
 $('repo').addEventListener('input', () => { startError = ''; renderSetup(); });
 $('repo').addEventListener('change', updateRepo);
 $('release').addEventListener('input', () => {
+  showMessage('nitroNotice', '');
   cfg.release = $('release').value.trim();
   startError = '';
   save();
   render();
+});
+$('nitroQueue').hidden = !window.api.supportsNitroHub;
+$('nitroQueue').addEventListener('click', async () => {
+  const release = cfg.release;
+  showMessage('nitroNotice', '');
+  if (await runAction('openNitroHubQueue', release) && cfg.release === release) {
+    showMessage('nitroNotice', `Copied ${release}. Paste it in NitroHub.`);
+  }
 });
 $('fetch').addEventListener('change', () => {
   cfg.fetch = $('fetch').checked;
@@ -458,6 +467,7 @@ function renderSetup() {
   setText('startLabel', pendingAction === 'start' && !busy() ? 'Checking setup…' : 'Start merge');
   for (const id of ['repo', 'release', 'add', 'multi', 'fetch']) $(id).disabled = disabled;
   $('pick').disabled = disabled || pendingAction === 'pickRepo';
+  $('nitroQueue').disabled = !cfg.release || Boolean(pendingAction);
   $('addBtn').disabled = disabled || !typed;
   $('clearAll').disabled = disabled || !count;
   $('start').disabled = Boolean(pendingAction) || disabled || !repo || !cfg.release || (!count && !typed);
@@ -639,6 +649,7 @@ function receiveState(next) {
 window.api.onImport(({ release, branches }) => {
   if (locked()) return toast('A merge is running. Finish or stop it before adding branches.');
   if (release) {
+    showMessage('nitroNotice', '');
     cfg.release = release; // keep the local name: checking out origin/<x> would detach HEAD
     $('release').value = cfg.release;
   }
