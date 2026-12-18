@@ -10,8 +10,8 @@ $("branchesLink").href = repoLink("branches.html");
 $("releasesLink").href = repoLink("release.html");
 $("crumb").textContent = repoContext.c + " / " + repoContext.p;
 $("repoName").textContent = repoContext.r;
-$("repoLink").href = selectedBranch ? azureBranch(selectedBranch) : repo + "/branches";
-document.title = (selectedBranch || "Branches") + " · " + repoContext.r + " · Azure Review Desk";
+$("repoLink").href = selectedBranch ? azureBranch(selectedBranch) : repo + (provider === "gitlab" ? "/-/branches" : "/branches");
+document.title = (selectedBranch || "Branches") + " · " + repoContext.r + " · Review Desk";
 $("query").value = params.get("q") || "";
 $("show").value = [...$("show").options].some(option => option.value === params.get("show")) ? params.get("show") : "all";
 $("sort").value = [...$("sort").options].some(option => option.value === params.get("sort")) ? params.get("sort") : "recent";
@@ -76,9 +76,10 @@ function branchMenuButton(b) {
       button.onclick = () => { menu.hidePopover(); trigger.focus(); handler(); };
       return button;
     };
-    const remove = action("Delete branch",() => openBranchChange("delete",b),b.isBaseVersion || !b.commit?.commitId);
+    const remove = action("Delete branch",() => openBranchChange("delete",b),provider === "datacenter" || b.isBaseVersion || !b.commit?.commitId);
     remove.className = "dangerText";
-    if (b.isBaseVersion) remove.title = "The default branch cannot be deleted";
+    if (provider === "datacenter") remove.title = "Delete this branch in Bitbucket Data Center";
+    else if (b.isBaseVersion) remove.title = "The default branch cannot be deleted";
     menu.setAttribute("aria-label","Branch actions for " + name);
     menu.replaceChildren(action("New branch",() => openBranchDialog(name)),newPullRequest(name),remove,element("hr"),
       link("View files",branchPage(name,{...options,view:"files"})),
@@ -89,7 +90,7 @@ function branchMenuButton(b) {
         refresh(saved ? "Comparing branches with “" + name + "”." : "Browser storage is unavailable. Could not save the compare branch.");
       },name === comparisonBranch),
       action("Set as default branch",() => openBranchChange("default",b),b.isBaseVersion),element("hr"),
-      copyButton(name,"Copy branch name"),link("Open in Azure DevOps ↗",azureBranch(name),true));
+      copyButton(name,"Copy branch name"),link("Open in "+providerNames[provider]+" ↗",azureBranch(name),true));
     const rect = trigger.getBoundingClientRect();
     menu.style.left = Math.max(8,Math.min(rect.right - 225,innerWidth - 233)) + "px";
     menu.style.top = "8px";
@@ -144,7 +145,7 @@ function drawBranch(b) {
     latest.append(element("p",(commit.comment || "").split("\n")[0] || "Commit " + sha.slice(0,8)),
       element("p",[commit.author?.name,displayDate(commit.author?.date,true)].filter(Boolean).join(" · "),"meta"));
     const commitTools = element("div",null,"prtools");
-    commitTools.append(link(sha.slice(0,8),repo + "/commit/" + encodeURIComponent(sha),true),copyButton(sha,"Copy SHA"));
+    commitTools.append(link(sha.slice(0,8),commitLink + encodeURIComponent(sha),true),copyButton(sha,"Copy SHA"));
     latest.append(commitTools);
   } else latest.append(element("p","No commit details available.","meta"));
 

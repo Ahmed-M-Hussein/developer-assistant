@@ -4,7 +4,7 @@
 (() => {
   let server = "";
   try { server = JSON.parse(localStorage.getItem("reviewDesk.settings"))?.server; } catch {}
-  if (location.protocol === "chrome-extension:" && !server && !location.pathname.endsWith("/settings.html")) {
+  if (["chrome-extension:","moz-extension:"].includes(location.protocol) && !server && !location.pathname.endsWith("/settings.html")) {
     stop();
     location.replace("settings.html");
   }

@@ -1,7 +1,7 @@
 // Run the ZIP against synthetic Azure responses, with external requests blocked.
 import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
-import { readFileSync, mkdtempDisposableSync } from "node:fs";
+import { mkdirSync, readFileSync, mkdtempDisposableSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,13 +11,17 @@ import { setTimeout as pause } from "node:timers/promises";
 
 const output = fileURLToPath(new URL("../../outputs/",import.meta.url));
 const {version} = JSON.parse(readFileSync(join(output,"review-inbox","manifest.json")));
-const archive = join(output,"private-distribution","Azure-Review-Desk-" + version + ".zip");
+const archive = join(output,"private-distribution","Review-Desk-" + version + ".zip");
 assert.equal(createHash("sha256").update(readFileSync(archive)).digest("hex"),readFileSync(archive+".sha256","utf8").split(" ")[0]);
-const entries = execFileSync("unzip",["-Z1",archive],{encoding:"utf8"}).trim().split("\n");
+const windows = process.platform === "win32";
+const entries = execFileSync(windows ? "tar.exe" : "unzip",windows ? ["-tf",archive] : ["-Z1",archive],{encoding:"utf8"}).trim().split(/\r?\n/);
 assert.deepEqual(entries,["app.js","branches.html","icon-128.png","icon-16.png","icon-32.png","icon-48.png","index.html","manifest.json","open.js","pr.html","release.html","settings.html","style.css","theme.js"]);
 using temp = mkdtempDisposableSync(join(tmpdir(),"review-package-"));
 const extension = join(temp.path,"extension");
-execFileSync("unzip",["-q",archive,"-d",extension]);
+if (windows) {
+  mkdirSync(extension);
+  execFileSync("tar.exe",["-xf",archive,"-C",extension]);
+} else execFileSync("unzip",["-q",archive,"-d",extension]);
 const chrome = spawn(process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",[
   "--headless=new","--user-data-dir="+join(temp.path,"profile"),"--no-first-run","--disable-sync",
   "--disable-background-networking","--host-resolver-rules=MAP * ~NOTFOUND",
@@ -58,6 +62,26 @@ function fixtures() {
   if(window.chrome?.permissions) chrome.permissions.request=async()=>true;
   window.fetch=async (url,options={})=>{
     const {pathname:p,searchParams:q}=new URL(url);
+    const kind = JSON.parse(localStorage.getItem("reviewDesk.settings") || "{}").provider;
+    if (kind) {
+      if (options.method !== "GET" || !options.headers || options.credentials !== "omit") throw Error("Invalid provider request");
+      const gh=kind==="github", gl=kind==="gitlab", bb=kind==="bitbucket";
+      const item={title:"Review "+kind,created_at:"2026-01-01",...(gh?
+        {number:7,state:"open",head:{ref:"topic",sha:tip},base:{ref:"main",sha:tip},user:{login:"reviewer"}}:gl?
+        {iid:7,state:"opened",source_branch:"topic",target_branch:"main",sha:tip,author:{id:1,name:"Reviewer"}}:bb?
+        {id:7,state:"OPEN",source:{branch:{name:"topic"},commit:{hash:tip}},destination:{branch:{name:"main"}},author:{uuid:"reviewer"}}:
+        {id:7,state:"OPEN",fromRef:{displayId:"topic",latestCommit:tip},toRef:{displayId:"main"},author:{user:{name:"reviewer"}}})};
+      const path = gh?"/pulls":gl?"/merge_requests":bb?"/pullrequests":"/pull-requests";
+      if(p.endsWith(path+"/7")) return Response.json(item);
+      if(p.endsWith("/approvals")) return Response.json({approved_by:[]});
+      if(p.includes("/compare/")) return Response.json({commits:[],files:[],merge_base_commit:{sha:tip}});
+      if(p.endsWith("/check-runs")) return Response.json({check_runs:[]});
+      if(p.includes("/merge-base/")) return Response.json({hash:tip});
+      const change = gh ? {filename:"review.js",status:"modified"} : gl ? {old_path:"review.js",new_path:"review.js"} :
+        bb ? {status:"modified",old:{path:"review.js"},new:{path:"review.js"}} : {type:"MODIFY",path:{toString:"review.js"}};
+      const values=p.endsWith(path)?[item]:/\/(files|diffs|changes)$|\/diffstat\//.test(p)?[change]:[];
+      return Response.json(gh||gl?values:{values,isLastPage:true});
+    }
     if(options.method==="PUT" && p.endsWith("/reviewers/sample")){
       pr.reviewers[0].vote=JSON.parse(options.body).vote;
       return Response.json(pr.reviewers[0]);
@@ -151,6 +175,34 @@ try {
   assert.equal(await run("document.querySelector('#newBranch').disabled"),true);
   await page("release.html?tag=demo","#rows .rowactions");
   assert.equal(await run("document.querySelector('#copyBranches').disabled"),false);
+  assert.deepEqual(errors,[]);
+  for (const kind of ["github","gitlab","bitbucket","datacenter"]) {
+    await page("settings.html","#provider");
+    await run(`(()=>{
+      const field=id=>document.getElementById(id);
+      field("provider").value="${kind}";
+      field("provider").dispatchEvent(new Event("change"));
+      if(!field("serverUrl").value) field("serverUrl").value="https://git.invalid/bitbucket";
+      field("defaultProject").value="team";
+      field("defaultRepository").value="app";
+      field("account").value="reviewer@example.invalid";
+      field("token").value="test-session-only";
+      field("serverForm").requestSubmit();
+    })()`);
+    for(let i=0;i<60 && !await run("document.querySelector('#serverStatus').textContent.includes('Saved')");i++) await pause(50);
+    assert.equal(await run("JSON.parse(localStorage.getItem('reviewDesk.settings')).provider"),kind);
+    assert.equal(await run("JSON.stringify(localStorage).includes('test-session-only')"),false);
+    await page("index.html",".prsummary");
+    assert.match(await run("document.body.innerText"),new RegExp("Review "+kind));
+    await page("pr.html?id=7",".prLabels");
+    assert.match(await run("document.querySelector('#title').innerText"),new RegExp("Review "+kind));
+    await page("pr.html?id=7&view=Files",".filecard");
+    assert.match(await run("document.querySelector('.filecard').innerText"),/review.js/);
+    await page("pr.html?id=7&view=Discussion","#pageBody textarea");
+    await page("pr.html?id=7&view=Lifecycle","#pageBody form button.submit");
+    assert.doesNotMatch(await run("document.querySelector('#pageBody').innerText"),/Override branch policies|Set auto-complete/);
+    console.log(kind+" settings, inbox, overview, files, discussion and lifecycle passed");
+  }
   assert.deepEqual(errors,[]);
   console.log("ZIP checksum and contents, Chrome installation, inbox branch controls, PR overview, simulated review, branch details and creation, and release passed.");
 } finally {

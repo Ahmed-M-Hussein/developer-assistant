@@ -9,6 +9,17 @@ const settings = (() => {
   try { return JSON.parse(localStorage.getItem(settingsKey)) || {}; } catch { return {}; }
 })();
 const server = settings.server || (live ? "" : "https://azure.example");
+const provider = live ? settings.provider || "azure" : "azure";
+const external = provider !== "azure";
+const providerNames = {azure:"Azure DevOps",github:"GitHub",gitlab:"GitLab",bitbucket:"Bitbucket Cloud",datacenter:"Bitbucket Data Center"};
+const enc = encodeURIComponent;
+function apiBase(kind, url) {
+  if (kind === "github") return url === "https://github.com" ? "https://api.github.com" : url + "/api/v3";
+  if (kind === "gitlab") return url + "/api/v4";
+  if (kind === "bitbucket") return "https://api.bitbucket.org/2.0";
+  if (kind === "datacenter") return url + "/rest/api/1.0";
+  return url;
+}
 const defaultRepo = live ? {c:settings.c,p:settings.p,r:settings.r} : {c:"DefaultCollection",p:"Mobile",r:"mobile-app"};
 const repoContext = (() => {
   const query = new URLSearchParams(location.search);
@@ -21,7 +32,9 @@ const repoContext = (() => {
 })();
 const collection = server + "/" + encodeURIComponent(repoContext.c);
 const project = collection + "/" + encodeURIComponent(repoContext.p);
-const repo = project + "/_git/" + encodeURIComponent(repoContext.r);
+const namespace = repoContext.p.split("/").map(enc).join("/");
+const repo = provider === "datacenter" ? server + "/projects/" + namespace + "/repos/" + enc(repoContext.r)
+  : external ? server + "/" + namespace + "/" + enc(repoContext.r) : project + "/_git/" + encodeURIComponent(repoContext.r);
 const repositoryApi = project + "/_apis/git/repositories/" + encodeURIComponent(repoContext.r);
 const endpoint = repositoryApi + "/pullrequests";
 // Saved PRs, review marks, visits and saved searches are kept per server and repository.
@@ -32,6 +45,7 @@ const voteText = new Map([[10,"Approved"],[5,"Approved with suggestions"],[0,"Aw
 const groups = ["All","Needs review","Needs attention","Drafts"];
 const branch = ref => (ref || "").replace(/^refs\/heads\//,"");
 const azureViews = {Overview:"overview",Files:"files",Commits:"commits",Updates:"updates"};
+const commitLink = repo + (provider === "gitlab" ? "/-/commit/" : provider === "bitbucket" || provider === "datacenter" ? "/commits/" : "/commit/");
 const mentionNames = new Map();
 
 function element(tag, text, cls) {
@@ -53,10 +67,12 @@ function branchPage(name, extra = {}) {
   return repoLink("branches.html",{...extra,branch:name});
 }
 function azureBranch(name) {
+  if (external) return repo + ({github:"/tree/",gitlab:"/-/tree/",bitbucket:"/src/",datacenter:"/browse?at=refs/heads/"})[provider] + enc(name);
   return repo + "?version=GB" + encodeURIComponent(name);
 }
 function absolute(relative) { return new URL(relative,location.href).href; }
 function azurePR(id, view = "Overview", extra = {}) {
+  if (external) return repo + ({github:"/pull/",gitlab:"/-/merge_requests/",bitbucket:"/pull-requests/",datacenter:"/pull-requests/"})[provider] + id;
   return repo + "/pullrequest/" + id + "?" + new URLSearchParams({_a:azureViews[view] || "overview",...extra});
 }
 function readStore(key, fallback) {
@@ -94,6 +110,7 @@ function setBusy(button, busy) {
   button.setAttribute("aria-busy",String(busy));
 }
 function mergeTypes(evaluations) {
+  if (external) return [["noFastForward","Merge commit"],["squash","Squash"],...(provider === "github" ? [["rebase","Rebase"]] : [])];
   const all = [["noFastForward","Merge commit"],["squash","Squash"],["rebase","Rebase and fast-forward"],["rebaseMerge","Rebase with merge commit"]];
   const policy = evaluations.find(e => isBlocking(e) && /merge strategy/i.test(e.configuration?.type?.displayName || ""));
   const s = policy?.configuration?.settings;
@@ -251,6 +268,12 @@ function isBlocking(evaluation) {
   return evaluation.configuration?.isBlocking && evaluation.configuration?.isEnabled !== false;
 }
 function policySummary(evaluations) {
+  if (external) {
+    if (!evaluations.length) return "unknown";
+    const states = evaluations.map(e=>String(e.status).toLowerCase());
+    if (states.some(s=>["failed","failure","error","stopped","canceled","cancelled"].includes(s))) return "failing";
+    return states.every(s=>["success","successful","skipped","neutral"].includes(s)) ? "passing" : "pending";
+  }
   const blocking = evaluations.filter(isBlocking);
   if (blocking.some(e => e.status === "rejected" || e.status === "broken")) return "failing";
   if (blocking.some(e => e.status !== "approved" && e.status !== "notApplicable")) return "pending";
@@ -345,7 +368,7 @@ function mentionPicker(input) {
         button.type = "button";
         button.onclick = () => {
           const match = typed(), end = input.selectionStart;
-          if (match) input.setRangeText("@<" + person.id + "> ",end - match[1].length - 1,end,"end");
+          if (match) input.setRangeText(external ? "@" + person.uniqueName + " " : "@<" + person.id + "> ",end - match[1].length - 1,end,"end");
           mentionNames.set(String(person.id).toLowerCase(),person.displayName);
           list.hidden = true; input.focus();
         };

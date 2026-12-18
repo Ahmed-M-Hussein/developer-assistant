@@ -4,8 +4,9 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
+    "build:catalog": "node build.mjs chrome --catalog && node build.mjs firefox --catalog",
     "build:firefox": "node build.mjs firefox",
-    "test": "node check.mjs"
+    "test": "node --test providers.test.mjs && node check.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

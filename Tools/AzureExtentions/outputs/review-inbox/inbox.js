@@ -102,7 +102,7 @@ function drawDetail(pr) {
   if (!pr.reviewers?.length) panel.append(element("p","No reviewers assigned.","muted"));
   const links = element("nav",null,"prtools");
   for (const view of ["Overview","Files","Discussion","Checks","Reviewers","Lifecycle"]) links.append(link(view + " ↗",prPage(pr.pullRequestId,view),true));
-  links.append(link("Azure DevOps ↗",azurePR(pr.pullRequestId),true));
+  links.append(link(providerNames[provider]+" ↗",azurePR(pr.pullRequestId),true));
   panel.append(element("h3","Open"),links);
 }
 
@@ -221,7 +221,7 @@ function drawSavedSearches() {
 }
 
 $("mode").textContent = live ? "Repository view" : "Sample data";
-$("repoLink").href = repo + "/pullrequests?_a=active";
+$("repoLink").href = external ? repo : repo + "/pullrequests?_a=active";
 $("createLink").href = repoLink("pr.html",{create:1});
 $("releasesLink").href = repoLink("release.html");
 
@@ -309,7 +309,7 @@ $("bulkRemove").onclick = () => bulkTag(false);
 $("branchesLink").href = repoLink("branches.html");
 $("crumb").textContent = repoContext.c + " / " + repoContext.p;
 $("repoName").textContent = repoContext.r;
-document.title = "Azure Review Desk · " + repoContext.r;
+document.title = "Review Desk · " + repoContext.r;
 // Repository picker: any collection and repository the account can see on the server.
 const repoLabel = r => r.project + " / " + r.name;
 let repoChoices = [];
@@ -333,7 +333,12 @@ $("repoForm").onsubmit = event => {
   event.preventDefault();
   const typed = $("repoPick").value.trim().toLowerCase();
   const matches = repoChoices.filter(r => repoLabel(r).toLowerCase().includes(typed));
-  const found = repoChoices.find(r => repoLabel(r).toLowerCase() === typed) || (matches.length === 1 ? matches[0] : null);
+  let found = repoChoices.find(r => repoLabel(r).toLowerCase() === typed) || (matches.length === 1 ? matches[0] : null);
+  if (!found && external) {
+    const parts = $("repoPick").value.split("/").map(v=>v.trim());
+    const name = parts.pop(), project = parts.join("/");
+    if (validRepo(project,name,provider)) found = {project,name};
+  }
   if (!found) { $("feedback").textContent = matches.length ? matches.length + " repositories match. Pick one from the list." : "No repository matches “" + $("repoPick").value + "”."; return; }
   location.href = "index.html?" + new URLSearchParams({c:$("collectionPick").value,p:found.project,r:found.name});
 };
@@ -341,6 +346,12 @@ if (!live) {
   $("setup").hidden = false;
   $("resetSample").onclick = () => { resetSample(); refresh(); };
   addEventListener("storage",event => { if (event.key === sampleKey) refresh(); });
+}
+if (external) {
+  $("wi").parentElement.hidden = true;
+  $("scope").querySelector('[value="group"]').remove();
+  $("repoLink").textContent = providerNames[provider]+" ↗";
+  for (const option of $("policy").options) option.textContent = option.textContent.replace(/required /i,"");
 }
 const initialScroll = Number(sessionStorage.getItem("reviewDesk.inboxScroll." + location.search));
 readState();

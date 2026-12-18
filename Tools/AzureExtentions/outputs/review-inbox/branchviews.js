@@ -1,6 +1,11 @@
 "use strict";
 
 function branchFileUrl(name, path) {
+  if (external) {
+    const file = path.split("/").map(enc).join("/");
+    if (provider === "datacenter") return repo+"/browse"+file+"?at="+enc(name);
+    return repo+(provider==="github"?"/blob/":provider==="gitlab"?"/-/blob/":"/src/")+enc(name)+file;
+  }
   return azureBranch(name) + "&path=" + encodeURIComponent(path);
 }
 
@@ -29,7 +34,7 @@ function drawBranchFiles(panel, name, commit) {
     entries.querySelector("[aria-current]")?.removeAttribute("aria-current");
     button.setAttribute("aria-current","true");
     const tools = element("div",null,"toolbar"), body = element("div");
-    tools.append(element("strong",path),link("Open in Azure DevOps ↗",branchFileUrl(name,path),true));
+    tools.append(element("strong",path),link("Open in "+providerNames[provider]+" ↗",branchFileUrl(name,path),true));
     body.append(loader("Loading file…"));
     viewer.replaceChildren(tools,body);
     try {
@@ -89,7 +94,7 @@ function drawBranchHistory(panel, commit) {
       const commits = await api.branchHistory(commit,shown);
       for (const c of commits) {
         const row = element("div",null,"historyRow");
-        row.append(link((c.comment || "").split("\n")[0] || c.commitId,repo + "/commit/" + encodeURIComponent(c.commitId),true),
+        row.append(link((c.comment || "").split("\n")[0] || c.commitId,commitLink + encodeURIComponent(c.commitId),true),
           element("p",[c.commitId.slice(0,8),c.author?.name,displayDate(c.author?.date,true)].filter(Boolean).join(" · "),"meta"));
         list.append(row);
       }

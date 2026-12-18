@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Azure Review Desk</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="desk.css"><script src="theme.js"></script>
-<script defer src="common.js"></script><script defer src="data.js"></script><script defer src="inbox.js"></script></head>
+<title>Review Desk</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="desk.css"><script src="theme.js"></script>
+<script defer src="common.js"></script><script defer src="data.js"></script><script defer src="providers.js"></script><script defer src="inbox.js"></script></head>
 <body><a class="skip" href="#main">Skip to content</a>
 <header><div class="bar">
-  <span class="brand"><span class="logomark" aria-hidden="true">⑂</span>Azure Review Desk</span>
+  <span class="brand"><span class="logomark" aria-hidden="true">⑂</span>Review Desk</span>
   <nav class="topnav" aria-label="Sections"><a aria-current="page" href="index.html">Pull requests</a><a id="branchesLink" href="branches.html">Branches</a><a id="releasesLink" href="release.html">Releases</a></nav>
   <form class="repopicker" id="repoForm" aria-label="Repository">
     <select id="collectionPick" aria-label="Collection"></select><span class="sep">/</span>
@@ -16,7 +16,7 @@
 <main id="main" tabindex="-1">
 <div class="heading">
   <div><p class="crumb" id="crumb"></p><h1>Pull requests <span id="repoName"></span></h1></div>
-  <nav class="headactions"><a id="repoLink" class="ghostlink" target="_blank" rel="noreferrer">Azure DevOps ↗</a><a id="createLink" class="primary">New pull request</a></nav>
+  <nav class="headactions"><a id="repoLink" class="ghostlink" target="_blank" rel="noreferrer">Open repository ↗</a><a id="createLink" class="primary">New pull request</a></nav>
 </div>
 <div class="inboxlayout"><section class="viewbar" aria-label="Inbox views"><h2 class="railTitle">Inbox views</h2>
   <div class="metrics" id="metrics" role="group" aria-label="Review state"></div>
@@ -60,5 +60,5 @@
   <button id="bulkClear" type="button" class="ghost">Clear selection</button>
 </div>
 <div class="workspace"><section class="list" aria-label="Matching pull requests"><div class="listhead"><input type="checkbox" id="pickAll" aria-label="Select all shown pull requests"><span id="count"></span></div><div id="rows"></div></section><aside id="detail" aria-label="Selected PR details"></aside></div>
-<details id="setup" hidden><summary>Sample data · connect your repository</summary><p>In Chrome or Edge, open Extensions, enable Developer mode, choose <b>Load unpacked</b>, and select the <b>review-inbox</b> folder. Sign in to Azure DevOps, then click Azure Review Desk in the extensions menu and set your server in Settings. <button id="resetSample" type="button">Reset sample data</button></p></details>
+<details id="setup" hidden><summary>Sample data · connect your repository</summary><p>In Chrome or Edge, open Extensions, enable Developer mode, choose <b>Load unpacked</b>, and select the <b>review-inbox</b> folder. Sign in to Azure DevOps, then click Review Desk in the extensions menu and set your server in Settings. <button id="resetSample" type="button">Reset sample data</button></p></details>
 </div></div></main></body></html>

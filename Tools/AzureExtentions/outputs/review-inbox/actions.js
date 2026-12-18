@@ -50,6 +50,7 @@ function labelEditor(pr, compact = false) {
   status.setAttribute("role","status");
   cancel.type = add.type = "button";
   form.append(save,cancel);
+  if (provider === "bitbucket" || provider === "datacenter") box.append(element("p","Bitbucket release labels are saved in this browser only.","meta"));
   box.append(labels,form,status);
   let editing = null, opener = null;
 
@@ -166,7 +167,7 @@ function identityPicker(form, title, allowRequired) {
     chosenList.replaceChildren();
     for (const [id,p] of chosen) {
       const item = element("li",p.displayName + (p.isContainer ? " (group)" : "") + " ");
-      if (allowRequired) {
+      if (allowRequired && !external) {
         const label = element("label",null,"check"), required = element("input");
         required.type = "checkbox"; required.checked = !!p.isRequired;
         required.onchange = () => { p.isRequired = required.checked; };
@@ -201,7 +202,7 @@ async function discussion(pr) {
   const last = Math.max(0,...iterations.map(i => i.id));
   for (const t of threads) for (const c of t.comments || []) if (c.author) mentionNames.set(String(c.author.id).toLowerCase(),c.author.displayName);
   await api.nameMentions(threads.flatMap(t => (t.comments || []).map(c => c.content))).catch(() => {});
-  const focus = Number(params.get("thread"));
+  const focus = params.get("thread");
   const here = extra => prPage(prId,"Discussion",extra);
 
   const newForm = element("form");
@@ -235,7 +236,7 @@ async function discussion(pr) {
       const target = context?.secondComparingIteration || last, base = context && context.firstComparingIteration !== context.secondComparingIteration ? context.firstComparingIteration : 0;
       tools.append(link("Open in comparison",prPage(prId,"Files",{base,target,path:t.threadContext.filePath})));
     }
-    tools.append(link("Azure DevOps ↗",azurePR(prId,"Overview",{discussionId:t.id}),true));
+    tools.append(link(providerNames[provider]+" ↗",azurePR(prId,"Overview",{discussionId:t.id}),true));
     head.append(where,tools);
     block.append(head);
     if (context?.secondComparingIteration && context.secondComparingIteration < last) block.append(element("p","Commented on iteration " + context.secondComparingIteration + "; latest is " + last + ". The anchored lines may have moved.","meta"));
@@ -248,8 +249,8 @@ async function discussion(pr) {
       const liked = (c.usersLiked || []).some(u => u.id === me?.id);
       const like = actionButton("👍 " + (c.usersLiked || []).length,() => api.like(prId,t.id,c.id,!liked).then(() => liked ? "Like removed." : "Liked."),here({thread:t.id}));
       like.setAttribute("aria-pressed",String(liked)); like.setAttribute("aria-label",(liked ? "Remove like" : "Like") + " (" + (c.usersLiked || []).length + ")");
-      actions.append(like);
-      if (me && c.author?.id === me.id) {
+      if (!external) actions.append(like);
+      if (me && c.author?.id === me.id && !String(t.id).startsWith("review-")) {
         const edit = element("button","Edit","small"); edit.type = "button";
         edit.onclick = () => {
           const form = element("form");
@@ -277,7 +278,9 @@ async function discussion(pr) {
       if (status.value === String(t.status)) throw Error("Choose a different status.");
       await api.threadStatus(prId,t.id,status.value);
     },here({thread:t.id}));
-    block.append(replyForm,stateForm);
+    block.append(replyForm);
+    if (external) for (const opt of [...status.options]) if (!["active","fixed"].includes(opt.value)) opt.remove();
+    if (!external || provider === "gitlab" || provider === "bitbucket") block.append(stateForm);
     root.append(block);
   }
   show.onchange = () => {
@@ -348,6 +351,7 @@ async function reviewersView(pr) {
       actions.append(actionButton(r.isRequired ? "Make optional" : "Make required",() => api.setReviewer(prId,r.id,{isRequired:!r.isRequired}).then(() => r.displayName + " is now " + (r.isRequired ? "optional" : "required") + ".")),
         actionButton("Remove",() => api.removeReviewer(prId,r.id).then(() => r.displayName + " removed."),null,"Remove " + r.displayName + " from this PR?"));
     }
+    if (external) actions.firstElementChild?.remove();
     tr.append(name,element("td",r.isRequired ? "Required" : "Optional"),element("td",voteText.get(r.vote) || "Awaiting vote"),actions);
     body.append(tr);
   }
@@ -365,7 +369,7 @@ async function reviewersView(pr) {
 }
 
 // ---------- Vote ----------
-const voteOptions = [[10,"Approve"],[5,"Approve with suggestions"],[-5,"Wait for author"],[-10,"Reject"],[0,"Reset my vote"]];
+const voteOptions = external ? [[10,"Approve"],...(provider === "gitlab"?[]:[[-10,"Request changes"]]),...(provider === "github"?[]:[[0,"Reset my review"]])] : [[10,"Approve"],[5,"Approve with suggestions"],[-5,"Wait for author"],[-10,"Reject"],[0,"Reset my vote"]];
 const myReview = (pr,me) => pr.reviewers?.find(r => r.id === me.id);
 
 async function recordVote(pr,me,vote) {
@@ -376,9 +380,9 @@ async function recordVote(pr,me,vote) {
     throw Error("The PR changed. Reload and review the latest revision before voting.");
   }
   if (myReview(current,me)?.vote !== myReview(pr,me)?.vote) throw Error("Your vote changed elsewhere. Reload this PR.");
-  await api.setReviewer(prId,me.id,{vote});
+  await api.setReviewer(prId,me.id,{vote,sha:current.lastMergeSourceCommit?.commitId});
   const latest = await api.pr(prId);
-  if (myReview(latest,me)?.vote !== vote) throw Error("Could not confirm your vote. Reload to check its status.");
+  if ((myReview(latest,me)?.vote ?? 0) !== vote) throw Error("Could not confirm your vote. Reload to check its status.");
   return latest;
 }
 
@@ -501,6 +505,7 @@ async function editView(pr) {
 
   root.append(element("h3","Labels"),labelEditor(pr));
 
+  if (external) { root.append(element("h3","Target branch"),retargetForm(pr)); return; }
   root.append(element("h3","Work items"));
   const items = await api.workItems(prId).catch(error => { root.append(element("p",error.message,"muted")); return []; });
   for (const w of items) { const p = element("p"); p.append(link("#" + w.id + " " + (w.title || ""),project + "/_workitems/edit/" + w.id,true),element("span"," · " + (w.state || ""),"meta")); root.append(p); }
@@ -532,10 +537,10 @@ function retargetForm(pr, compact = false) {
     if (ref === pr.sourceRefName) throw Error("The target cannot be the source branch.");
     await api.update(prId,{targetRefName:ref});
     const latest = await api.pr(prId);
-    if (latest.targetRefName !== ref) throw Error("The server did not change the target. Your Azure DevOps version may not support retargeting.");
+    if (latest.targetRefName !== ref) throw Error("The server did not change the target. Your server may not support retargeting.");
     return "Target changed to " + branch(ref) + ".";
   });
-  if (!compact) { box.append(retarget,element("p","Retargeting needs a server version that supports it; otherwise Azure DevOps keeps the current target.","meta")); return box; }
+  if (!compact) { box.append(retarget,element("p","Retargeting needs a server version that supports it; otherwise the server keeps the current target.","meta")); return box; }
   box.classList.add("compact");
   const open = element("button","Change target","small");
   open.type = "button";
@@ -550,6 +555,7 @@ function retargetForm(pr, compact = false) {
 // ---------- Lifecycle ----------
 async function lifecycleView(pr) {
   const stamp = new Date().toISOString().slice(0,16).replace(/\D/g,"");
+  if (pr.status === "abandoned" && provider === "bitbucket") { root.append(link("Open declined pull request ↗",azurePR(prId),true)); return; }
   if (pr.status === "abandoned") {
     root.append(element("p","Abandoned " + displayDate(pr.closedDate,true) + ".","meta"),
       actionButton("Reactivate PR",async () => {
@@ -563,6 +569,7 @@ async function lifecycleView(pr) {
   if (pr.status === "completed") {
     root.append(element("p","Completed " + displayDate(pr.closedDate,true) + (pr.lastMergeCommit?.commitId ? " · merge commit " + pr.lastMergeCommit.commitId.slice(0,10) : "") + ".","meta"));
     if (pr.lastMergeCommit?.commitId) root.append(copyButton(pr.lastMergeCommit.commitId,"Copy merge SHA"));
+    if (external) { root.append(link("Open merged request ↗",azurePR(prId),true)); return; }
     const recoverForm = (kind, label, ontoInitial, makeTitle) => {
       const form = element("form");
       form.append(element("h3",label));
@@ -583,7 +590,7 @@ async function lifecycleView(pr) {
   const evaluations = await api.policies(pr).catch(() => []);
   const blocked = evaluations.filter(isBlocking).filter(e => e.status !== "approved" && e.status !== "notApplicable");
   const ready = !pr.isDraft && pr.mergeStatus !== "conflicts" && !blocked.length && !(pr.reviewers || []).some(r => r.vote < 0);
-  root.append(element("p",ready ? "Ready to complete." : "Not ready: " + [pr.isDraft && "draft",pr.mergeStatus === "conflicts" && "merge conflicts",...blocked.map(e => policyName(e) + " " + e.status),...(pr.reviewers || []).filter(r => r.vote < 0).map(r => r.displayName + " " + voteText.get(r.vote))].filter(Boolean).join(", ") + ".",ready ? "meta" : "warning"));
+  root.append(element("p",ready ? external ? "Verify merge requirements on "+providerNames[provider]+" before submitting." : "Ready to complete." : "Not ready: " + [pr.isDraft && "draft",pr.mergeStatus === "conflicts" && "merge conflicts",...blocked.map(e => policyName(e) + " " + e.status),...(pr.reviewers || []).filter(r => r.vote < 0).map(r => r.displayName + " " + voteText.get(r.vote))].filter(Boolean).join(", ") + ".",ready ? "meta" : "warning"));
 
   const stateTools = element("div",null,"prtools");
   stateTools.append(
@@ -594,6 +601,7 @@ async function lifecycleView(pr) {
       if (latest.status !== "abandoned") throw Error("The server reports the PR as " + latest.status + ".");
       return "PR abandoned. Find it in the Abandoned queue.";
     },null,"Abandon PR #" + prId + "?"));
+  if (provider === "github") stateTools.firstElementChild?.remove();
   if (pr.autoCompleteSetBy?.id) stateTools.append(actionButton("Cancel auto-complete",() => api.update(prId,{autoCompleteSetBy:{id:"00000000-0000-0000-0000-000000000000"}}).then(() => "Auto-complete cancelled.")));
   root.append(element("h3","State"),stateTools);
   if (pr.isDraft) return;
@@ -610,6 +618,11 @@ async function lifecycleView(pr) {
   reason.parentElement.hidden = true;
   bypass.onchange = () => { reason.parentElement.hidden = !bypass.checked; reason.required = bypass.checked; };
   const mode = choice(form,"When",[["now","Complete now"],["auto","Set auto-complete (when policies pass)"]]);
+  if (external) {
+    transition.checked = false;
+    for (const field of [transition,bypass,reason,mode]) field.parentElement.remove();
+    if (provider === "github" || provider === "datacenter") deleteBranch.parentElement.remove();
+  }
   const openedSource = pr.lastMergeSourceCommit?.commitId;
   submitter(form,"Submit",async status => {
     const completionOptions = {mergeStrategy:strategy.value,squashMerge:strategy.value === "squash",mergeCommitMessage:message.value,deleteSourceBranch:deleteBranch.checked,transitionWorkItems:transition.checked,
@@ -621,7 +634,7 @@ async function lifecycleView(pr) {
     }
     const latest = await api.pr(prId);
     if (latest.status !== "active") throw Error("The PR is now " + latest.status + ". Reload.");
-    if (!latest.lastMergeSourceCommit?.commitId) throw Error("Source revision unavailable. Open the PR in Azure DevOps.");
+    if (!latest.lastMergeSourceCommit?.commitId) throw Error("Source revision unavailable. Open the PR on the repository host.");
     if (latest.lastMergeSourceCommit.commitId !== openedSource) throw Error("A new push arrived after you opened this page. Review the latest iteration and reload before completing.");
     await api.update(prId,{status:"completed",lastMergeSourceCommit:latest.lastMergeSourceCommit,completionOptions});
     status.replaceChildren(loader("Submitted. Waiting for the server to finish the merge…"));
