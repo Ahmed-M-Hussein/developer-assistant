@@ -57,6 +57,7 @@
               <input type="text" id="release" list="branchList" placeholder="e.g. release/2.4.0" spellcheck="false">
             </div>
           </div>
+
         </div>
         <section class="queue-section" aria-labelledby="queueTitle">
           <div class="queue-heading">
@@ -225,7 +226,7 @@
     </form>
   </dialog>
 
-  <dialog class="dialog confirm-dialog" id="aiDialog" aria-labelledby="aiTitle">
+  <dialog class="dialog" id="aiDialog" aria-labelledby="aiTitle">
     <form method="dialog" id="aiForm">
       <div class="dialog-header">
         <h2 id="aiTitle">AI conflict resolution</h2>
@@ -247,6 +248,16 @@
             <button type="button" id="aiClearKey">Remove</button>
           </div>
           <p class="field-info" id="aiKeyInfo"></p>
+        </div>
+        <div class="field-group">
+          <label for="aiRules">Merge rules</label>
+          <textarea id="aiRules" placeholder="e.g. Always keep the release branch version in package.json.&#10;Prefer incoming changes in src/features/.&#10;Never remove feature flags." aria-describedby="aiRulesInfo" spellcheck="false"></textarea>
+          <p class="field-info" id="aiRulesInfo">Extra instructions added to every AI resolution. They override the default rules.</p>
+        </div>
+        <div class="field-group">
+          <label for="aiCommit">Commit message for AI-resolved merges</label>
+          <textarea id="aiCommit" class="short" aria-describedby="aiCommitInfo" spellcheck="false"></textarea>
+          <p class="field-info" id="aiCommitInfo">Placeholders: {branch} {release} {files} {provider} {model}. Leave empty for Git's default. <button class="text-button" type="button" id="aiCommitReset">Reset to default</button></p>
         </div>
         <p class="inline-error" id="aiError" role="alert" hidden></p>
       </div>

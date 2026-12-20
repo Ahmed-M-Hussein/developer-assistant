@@ -16,6 +16,10 @@ Select **AI** in the title bar to choose a provider (Claude or OpenAI, including
 - **Resolve with AI** on the conflict card: the AI rewrites the conflicted files, they open in VS Code for review, then you select Continue.
 - **Auto-merge with AI** in Merge setup: conflicts are resolved and committed without stopping. If the AI can't resolve a file (binary, deleted on one side, over 300 KB, or markers left), the run pauses for manual resolution as usual.
 
+- **Merge rules** in AI settings: extra instructions added to every AI resolution (for example, "keep the release branch version in package.json"). They override the default rules.
+
+- **Commit message for AI-resolved merges** in AI settings. Placeholders: `{branch}`, `{release}`, `{files}`, `{provider}`, `{model}`. Leave it empty for Git's default. Clean merges and merges you resolve yourself keep Git's default message.
+
 Conflicted file contents are sent to the chosen provider.
 
 ## Package as a macOS app

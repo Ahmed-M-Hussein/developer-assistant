@@ -14,6 +14,14 @@ let state = fresh();
 function fresh() {
   return { status: 'idle', repo: '', release: '', items: [], current: -1, conflictFiles: [], message: '', log: [] };
 }
+// AI-resolved merges use the user's template from AI settings; everything else keeps git's default message.
+function commitArgs(item) {
+  if (!item.ai) return ['--no-edit'];
+  const s = ai.publicSettings();
+  const vars = { branch: item.name, release: state.release, files: state.conflictFiles.join(', '), model: s.model, provider: s.providers[s.provider].label };
+  const m = s.commitMessage.replace(/\{(branch|release|files|model|provider)\}/g, (_, k) => vars[k]).trim();
+  return m ? ['-m', m] : ['--no-edit'];
+}
 const busy = () => ['running', 'conflict'].includes(state.status);
 const emit = () => win && !win.isDestroyed() && win.webContents.send('state', state);
 
@@ -220,7 +228,7 @@ async function finishMerge() {
   await git(repo, ['add', '-A', '--', ...state.conflictFiles]);
   const left = await unmergedFiles(repo);
   if (left.length) throw new Error(`Still unresolved: ${left.join(', ')}`);
-  const c = await git(repo, ['commit', '--no-edit']);
+  const c = await git(repo, ['commit', ...commitArgs(item)]);
   if (!c.ok) throw new Error(c.err || c.out);
   advance(item, 'Resolved and committed');
 }

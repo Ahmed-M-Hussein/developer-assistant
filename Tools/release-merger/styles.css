@@ -169,6 +169,7 @@ input:is([type=text], [type=search], [type=password]), select, textarea {
 .input-icon > input { padding-left: 2.1875rem; }
 input::placeholder, textarea::placeholder { color: var(--secondary); opacity: 1; font-family: var(--font); }
 textarea { min-height: 7.5rem; resize: vertical; }
+textarea.short { min-height: 4.5rem; }
 .field-info { color: var(--muted); font-size: .75rem; line-height: 1.4; margin-top: .5rem; overflow-wrap: anywhere; }
 .field-info.error { color: var(--error); }
 .queue-section { margin-top: 1.625rem; padding-top: 1.125rem; border-top: 1px solid var(--line); }
@@ -396,6 +397,7 @@ progress::-webkit-progress-value { background: var(--accent); border-radius: 1re
   box-shadow: var(--shadow);
 }
 .dialog[open] { display: flex; flex-direction: column; }
+.dialog > form { display: flex; flex-direction: column; min-height: 0; }
 .dialog::backdrop { background: #10091fb0; }
 .dialog-header { padding: 1.125rem 1.25rem .875rem; }
 .dialog-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: .625rem; }

@@ -10,6 +10,7 @@ const PROVIDERS = {
   openai: { label: 'OpenAI', model: 'gpt-5' },
 };
 const MAX_FILE_BYTES = 300 * 1024; // ponytail: whole file in one request; chunk by hunk if large files matter
+const DEFAULT_COMMIT = "Merge branch '{branch}' into {release}\n\nConflicts resolved by {provider} ({model}): {files}";
 const MARKERS = /^(<{7}|>{7})( |$)/m;
 
 const file = () => path.join(app.getPath('userData'), 'ai.json');
@@ -30,13 +31,16 @@ function publicSettings() {
     provider,
     model: s.model || PROVIDERS[provider].model,
     auto: Boolean(s.auto),
+    rules: s.rules || '',
+    commitMessage: s.commitMessage ?? DEFAULT_COMMIT,
+    defaultCommitMessage: DEFAULT_COMMIT,
     keys: Object.fromEntries(Object.keys(PROVIDERS).map((p) => [p, Boolean(s.keys?.[p])])),
     configured: Boolean(s.keys?.[provider]),
     providers: PROVIDERS,
   };
 }
 
-function saveSettings({ provider, model, apiKey, clearKey, auto }) {
+function saveSettings({ provider, model, apiKey, clearKey, auto, rules, commitMessage }) {
   const s = load();
   if (provider !== undefined) {
     if (!PROVIDERS[provider]) throw new Error('Unknown AI provider.');
@@ -44,6 +48,8 @@ function saveSettings({ provider, model, apiKey, clearKey, auto }) {
   }
   if (model !== undefined) s.model = String(model).trim();
   if (auto !== undefined) s.auto = Boolean(auto);
+  if (rules !== undefined) s.rules = String(rules).trim();
+  if (commitMessage !== undefined) s.commitMessage = String(commitMessage).trim();
   const p = s.provider || 'anthropic';
   s.keys ||= {};
   if (clearKey) delete s.keys[p];
@@ -63,9 +69,10 @@ Keep every intended change from both sides. When both sides change the same line
 Do not change anything outside the conflicted regions. The result must contain no conflict markers.`;
 
 async function ask(settings, apiKey, prompt) {
+  const system = settings.rules ? `${SYSTEM}\n\nProject merge rules from the user (follow them; they override the defaults above):\n${settings.rules}` : SYSTEM;
   if (settings.provider === 'openai') {
     const client = new OpenAI({ apiKey });
-    const r = await client.responses.create({ model: settings.model, instructions: SYSTEM, input: prompt });
+    const r = await client.responses.create({ model: settings.model, instructions: system, input: prompt });
     return r.output_text;
   }
   const client = new Anthropic({ apiKey });
@@ -74,7 +81,7 @@ async function ask(settings, apiKey, prompt) {
     max_tokens: 64000,
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default', // a safety decline on the main model retries on a fallback model
-    system: SYSTEM,
+    system,
     messages: [{ role: 'user', content: prompt }],
   }).finalMessage();
   if (msg.stop_reason === 'refusal') throw new Error('Claude declined to resolve this file.');

@@ -467,6 +467,8 @@ $('aiOpen').addEventListener('click', async () => {
     .map(([id, { label }]) => `<option value="${esc(id)}">${esc(label)}${id === 'openai' ? ' (GPT / Codex)' : ''}</option>`).join('');
   $('aiProvider').value = ai.provider;
   $('aiModel').value = ai.model;
+  $('aiRules').value = ai.rules;
+  $('aiCommit').value = ai.commitMessage;
   $('aiKey').value = '';
   showMessage('aiError', '');
   renderAiKeyInfo();
@@ -476,6 +478,7 @@ $('aiProvider').addEventListener('change', () => {
   $('aiModel').value = ai.providers[$('aiProvider').value].model;
   renderAiKeyInfo();
 });
+$('aiCommitReset').addEventListener('click', () => { $('aiCommit').value = ai.defaultCommitMessage; });
 $('aiCancel').addEventListener('click', () => $('aiDialog').close());
 $('aiClearKey').addEventListener('click', async () => {
   try {
@@ -488,7 +491,7 @@ $('aiClearKey').addEventListener('click', async () => {
 $('aiForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   try {
-    await saveAi({ provider: $('aiProvider').value, model: $('aiModel').value || ai.providers[$('aiProvider').value].model, apiKey: $('aiKey').value });
+    await saveAi({ provider: $('aiProvider').value, model: $('aiModel').value || ai.providers[$('aiProvider').value].model, rules: $('aiRules').value, commitMessage: $('aiCommit').value, apiKey: $('aiKey').value });
     $('aiDialog').close();
     toast(ai.configured ? 'AI settings saved.' : 'Saved. Add an API key to use AI resolution.');
   } catch (error) {
