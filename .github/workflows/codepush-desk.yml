@@ -1,0 +1,72 @@
+name: Package CodePush Desk
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ['codepush-desk-v*']
+    paths: ['Tools/codepush-desk/**', 'test/codepush-desk.test.cjs', '.github/workflows/codepush-desk.yml']
+permissions:
+  contents: read
+jobs:
+  # The signed and notarized Mac app is built locally with `npm run codepush-desk:package`.
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, platform: win32 }
+          - { os: ubuntu-latest, platform: linux }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: Tools/codepush-desk
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --workspaces=false --ignore-scripts
+      - run: node --test ../../test/codepush-desk.test.cjs
+      - name: Package desktop app
+        run: |
+          platform=${{ matrix.platform }}
+          node_modules/.bin/electron-packager . "CodePush Desk" --platform="$platform" --arch=x64 --out=dist --ignore='^/(dist|build)($|/)'
+          cd "dist/CodePush Desk-$platform-x64"
+          case "$platform" in
+            win32) 7z a -tzip ../CodePush-Desk-Windows-x64.zip ./* ;;
+            linux) tar -czf ../CodePush-Desk-Linux-x64.tar.gz . ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CodePush-Desk-${{ matrix.platform }}
+          path: Tools/codepush-desk/dist/CodePush-Desk-*
+          if-no-files-found: error
+          compression-level: 0
+  publish:
+    if: startsWith(github.ref, 'refs/tags/codepush-desk-v')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: CodePush-Desk-*
+          merge-multiple: true
+      - name: Verify and release Windows and Linux packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          win=CodePush-Desk-Windows-x64.zip
+          linux=CodePush-Desk-Linux-x64.tar.gz
+          unzip -tq "$win"
+          tar -tzf "$linux" >/dev/null
+          sha256sum "$win" "$linux" > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "CodePush Desk ${GITHUB_REF_NAME#codepush-desk-v}" \
+            --notes "Extract the archive and run CodePush Desk. The Windows ZIP is unsigned. See the [setup guide](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_REF_NAME/Tools/codepush-desk)." \
+            "$win" "$linux" SHA256SUMS.txt

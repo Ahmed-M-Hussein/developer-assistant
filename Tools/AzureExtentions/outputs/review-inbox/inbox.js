@@ -310,42 +310,7 @@ $("branchesLink").href = repoLink("branches.html");
 $("crumb").textContent = repoContext.c + " / " + repoContext.p;
 $("repoName").textContent = repoContext.r;
 document.title = "Review Desk · " + repoContext.r;
-// Repository picker: any collection and repository the account can see on the server.
-const repoLabel = r => r.project + " / " + r.name;
-let repoChoices = [];
-async function loadRepositories() {
-  $("repoList").replaceChildren();
-  try {
-    repoChoices = await api.repositories($("collectionPick").value);
-    $("repoList").append(...repoChoices.map(r => new Option(repoLabel(r))));
-  } catch (error) { $("feedback").textContent = "Could not list repositories: " + error.message; }
-}
-api.collections().then(names => {
-  $("collectionPick").replaceChildren(...[...new Set([repoContext.c,...names])].map(name => new Option(name)));
-  $("collectionPick").value = repoContext.c;
-  loadRepositories();
-});
-// The current repository is a placeholder, not a value: browsers filter datalist options by the value, which would hide every other repository.
-$("repoPick").placeholder = repoContext.p + " / " + repoContext.r;
-// Choosing an option opens it. Typing a full name does not, because a longer name can start with it.
-$("repoPick").oninput = event => {
-  if ((!event.inputType || event.inputType === "insertReplacementText") && repoChoices.some(r => repoLabel(r) === $("repoPick").value)) $("repoForm").requestSubmit();
-};
-$("collectionPick").onchange = () => { $("repoPick").value = ""; $("repoPick").placeholder = "project / repository"; loadRepositories(); };
-$("repoForm").onsubmit = event => {
-  event.preventDefault();
-  const typed = $("repoPick").value.trim().toLowerCase();
-  if (!typed) { $("repoPick").focus(); $("feedback").textContent = "Type or choose a repository first."; return; }
-  const matches = repoChoices.filter(r => repoLabel(r).toLowerCase().includes(typed));
-  let found = repoChoices.find(r => repoLabel(r).toLowerCase() === typed) || (matches.length === 1 ? matches[0] : null);
-  if (!found && external) {
-    const parts = $("repoPick").value.split("/").map(v=>v.trim());
-    const name = parts.pop(), project = parts.join("/");
-    if (validRepo(project,name,provider)) found = {project,name};
-  }
-  if (!found) { $("feedback").textContent = matches.length ? matches.length + " repositories match. Pick one from the list." : "No repository matches “" + $("repoPick").value + "”."; return; }
-  location.href = "index.html?" + new URLSearchParams({c:$("collectionPick").value,p:found.project,r:found.name});
-};
+repositoryPicker("index.html");
 if (!live) {
   $("setup").hidden = false;
   $("resetSample").onclick = () => { resetSample(); refresh(); };

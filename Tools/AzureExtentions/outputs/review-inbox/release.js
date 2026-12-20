@@ -26,6 +26,8 @@ $("addPRs").onclick = event => {
   $("tag").focus();
 };
 updateInboxLink();
+// A release often spans repositories, so the tag stays.
+repositoryPicker("release.html",() => tag() ? {tag:tag()} : {});
 const hasTag = (pr, name) => (pr.labels || []).some(l => l.name.toLowerCase() === name.toLowerCase());
 let loadedTag = "", refreshNumber = 0;
 let branchRun = 0, snapshot = null;

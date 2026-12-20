@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+  <title>CodePush Desk</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="titlebar"><h1>CodePush Desk</h1></header>
+
+  <div class="workspace">
+    <nav class="sidebar" aria-label="Apps">
+      <label for="connection">Connection</label>
+      <select id="connection"></select>
+      <div class="row">
+        <button id="addConnection">Add</button>
+        <button id="removeConnection" class="danger">Remove</button>
+      </div>
+      <div class="side-heading"><h2>Apps</h2><button id="addApp" class="text">New app</button></div>
+      <ul id="apps"></ul>
+    </nav>
+
+    <main>
+      <progress id="loading" aria-label="Loading" hidden></progress>
+      <p id="error" class="error" role="alert" hidden></p>
+      <p id="empty" class="empty"></p>
+      <section id="detail" hidden>
+        <div class="heading">
+          <h2 id="appName"></h2>
+          <button id="refresh">Refresh</button>
+        </div>
+        <div id="views" class="views" role="group" aria-label="View">
+          <button data-view="overview">Overview</button>
+          <button data-view="releases">Releases</button>
+          <button data-view="users">Users</button>
+        </div>
+
+        <div id="overview">
+          <div id="summary" class="card"></div>
+          <div class="section-heading"><h3>Deployments</h3><button id="editDeployments" class="text" title="Edit labels and order">Edit</button><button id="addDeployment" class="text">New deployment</button></div>
+          <ul id="overviewDeployments" class="list"></ul>
+        </div>
+
+        <div id="deploymentBar" class="bar-row">
+          <div id="deployments" class="row" role="group" aria-label="Deployment"></div>
+          <button id="copyKey" class="text">Copy deployment key</button>
+          <button id="release" class="primary">New release</button>
+        </div>
+        <ul id="history" class="list"></ul>
+        <div id="chart" class="card"></div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="dialog" aria-labelledby="dialogTitle">
+    <form id="form">
+      <h2 id="dialogTitle"></h2>
+      <p id="dialogText" class="note"></p>
+      <div id="fields"></div>
+      <progress id="dialogProgress" aria-label="Working" hidden></progress>
+      <p id="dialogError" class="error" role="alert" hidden></p>
+      <div class="footer"><button type="button" id="cancel">Cancel</button><button id="submit" class="primary"></button></div>
+    </form>
+  </dialog>
+  <p id="toast" role="status"></p>
+  <script src="adoption.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>

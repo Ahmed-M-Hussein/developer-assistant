@@ -395,6 +395,106 @@ function field(form, title, kind, initial = "") {
   label.append(input); form.append(label);
   return input;
 }
+// Header picker for any collection and repository the account can see. Choosing one opens `page` for it, with `keep` added to the URL.
+// The list is drawn here instead of with a datalist, so loading, empty and failed states are visible in it.
+function repositoryPicker(page, keep = () => ({})) {
+  const form = element("form",null,"repopicker");
+  form.id = "repoForm"; form.setAttribute("aria-label","Repository");
+  const collections = element("select"); collections.id = "collectionPick"; collections.setAttribute("aria-label","Collection");
+  const input = element("input"); input.id = "repoPick"; input.autocomplete = "off"; input.spellcheck = false;
+  input.setAttribute("role","combobox"); input.setAttribute("aria-label","Repository"); input.setAttribute("aria-controls","repoList"); input.setAttribute("aria-expanded","false");
+  input.placeholder = repoContext.p + " / " + repoContext.r;
+  const menu = element("div",null,"branchMenu repoMenu"); menu.popover = "manual";
+  const list = element("div"); list.id = "repoList"; list.setAttribute("role","listbox"); list.setAttribute("aria-label","Repositories");
+  const note = element("p",null,"meta"); note.setAttribute("role","status");
+  menu.append(note,list);
+  const submit = element("button","Open","ghost"); submit.type = "submit";
+  form.append(collections,element("span","/","sep"),input,submit,menu);
+  $("mode").before(form);
+
+  const label = r => r.project + " / " + r.name;
+  const query = () => input.value.trim().toLowerCase();
+  const matching = () => choices.filter(r => query().split(/\s+/).every(word => label(r).toLowerCase().includes(word)));
+  let choices = [], state = "loading", problem = "";
+  const go = r => { location.href = page + "?" + new URLSearchParams({c:collections.value,p:r.project,r:r.name,...keep()}); };
+  function draw() {
+    const found = matching();
+    list.replaceChildren(...found.map(r => {
+      const option = element("button",label(r)); option.type = "button"; option.tabIndex = -1;
+      const current = collections.value === repoContext.c && r.project === repoContext.p && r.name === repoContext.r;
+      option.setAttribute("role","option"); option.setAttribute("aria-selected",String(current));
+      option.onclick = () => go(r);
+      return option;
+    }));
+    note.hidden = state === "ready" && !!found.length;
+    if (state === "loading") note.replaceChildren(loader("Loading repositories…"));
+    else note.textContent = state === "failed" ? "Could not list repositories: " + problem + " Type “project / repository” and press Enter to open one." :
+      choices.length ? "No repository matches “" + input.value.trim() + "”." : "The server returned no repositories for this account in " + collections.value + ".";
+  }
+  function open() {
+    if (!menu.matches(":popover-open")) menu.showPopover();
+    const box = input.getBoundingClientRect(), width = Math.min(Math.max(box.width,300),innerWidth - 16);
+    menu.style.width = width + "px";
+    menu.style.left = Math.max(8,Math.min(box.left,innerWidth - width - 8)) + "px";
+    menu.style.top = box.bottom + 4 + "px";
+    menu.style.maxHeight = Math.max(120,Math.min(420,innerHeight - box.bottom - 16)) + "px";
+    input.setAttribute("aria-expanded","true");
+  }
+  function close() {
+    if (menu.matches(":popover-open")) menu.hidePopover();
+    input.setAttribute("aria-expanded","false");
+  }
+  async function load() {
+    const name = collections.value;
+    choices = []; state = "loading"; draw();
+    try {
+      const found = await api.repositories(name);
+      if (name !== collections.value) return; // Another collection was chosen meanwhile.
+      choices = found; state = "ready";
+    } catch (error) {
+      if (name !== collections.value) return;
+      state = "failed"; problem = error.message;
+    }
+    draw();
+  }
+  collections.add(new Option(repoContext.c));
+  load();
+  api.collections().then(names => collections.append(...[...new Set(names)].filter(name => name !== repoContext.c).map(name => new Option(name)))).catch(() => {});
+
+  input.onfocus = input.onclick = open;
+  input.oninput = () => { draw(); open(); };
+  menu.onmousedown = event => event.preventDefault(); // Keep focus in the field, so clicking or scrolling the list does not close it.
+  form.addEventListener("focusout",event => { if (!form.contains(event.relatedTarget)) close(); });
+  addEventListener("resize",close);
+  form.addEventListener("keydown",event => {
+    if (event.target !== input && !list.contains(event.target)) return;
+    if (event.key === "Escape") { input.focus(); close(); }
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault(); open();
+    const options = [...list.children], index = options.indexOf(document.activeElement), down = event.key === "ArrowDown";
+    (index < 0 ? options.at(down ? 0 : -1) : options[index + (down ? 1 : -1)] || input)?.focus();
+  });
+  collections.onchange = () => { input.value = ""; input.placeholder = "project / repository"; load(); input.focus(); };
+  form.onsubmit = event => {
+    event.preventDefault();
+    const found = matching(), exact = choices.find(r => label(r).toLowerCase() === query());
+    if (query() && (exact || found.length === 1)) return go(exact || found[0]);
+    // A repository missing from the list can still be opened by its full name.
+    if (external || state === "failed") {
+      const parts = input.value.split("/").map(v => v.trim()), name = parts.pop(), project = parts.join("/");
+      if (external ? validRepo(project,name,provider) : project && name) return go({project,name});
+    }
+    input.focus(); open();
+  };
+}
+// Browsers filter datalist options by the field's value, so a prefilled field offers only its current branch.
+// Show the value as a placeholder while focused, and put it back if nothing else was entered.
+function offerAllOptions(input) {
+  const placeholder = input.placeholder;
+  let previous = "";
+  input.addEventListener("focus",() => { previous = input.value; input.placeholder = previous || placeholder; input.value = ""; });
+  input.addEventListener("blur",() => { if (!input.value) input.value = previous; input.placeholder = placeholder; });
+}
 function choice(form, title, entries, initial) {
   const select = field(form,title,"select");
   for (const [value,text] of entries) select.add(new Option(text,value));

@@ -112,6 +112,10 @@ aside .prtools a {border:1px solid var(--border);background:var(--bg-subtle);pad
 .branchMenu a:hover,.branchMenu button:hover:not(:disabled) {background:var(--bg-hover);text-decoration:none}
 .branchMenu button:disabled {color:var(--fg-muted);opacity:.55}
 .branchMenu .dangerText {color:var(--danger)}
+.repoMenu p {margin:0;padding:8px 9px}
+.repoMenu button {overflow-wrap:anywhere}
+.repoMenu button:focus-visible {background:var(--bg-hover);outline-offset:-2px}
+.repoMenu [aria-selected=true] {font-weight:600;color:var(--accent)}
 .branchMenu hr {border:0;border-top:1px solid var(--border-muted);margin:4px}
 .branchDialog {width:min(440px,calc(100% - 24px));padding:0;border:1px solid var(--border);border-radius:12px;background:var(--bg);color:var(--fg);box-shadow:var(--overlay)}
 .branchDialog::backdrop {background:rgb(10 19 42 / 45%)}
@@ -283,7 +287,7 @@ aside .prtools a {border:1px solid var(--border);background:var(--bg-subtle);pad
 #tabs a:nth-child(8) {--nav-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m4%2012%205%205L20%206%22%2F%3E%3C%2Fsvg%3E")}
 #tabs a:nth-child(9) {--nav-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m4%2016%2012-12%204%204L8%2020l-5%201zm9-9%204%204%22%2F%3E%3C%2Fsvg%3E")}
 #tabs a:nth-child(10) {--nav-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M6%205v12m12-12v3c0%206-12%203-12%209m-2%201a2%202%200%201%200%204%200%202%202%200%200%200-4%200z%22%2F%3E%3C%2Fsvg%3E")}
-@media(max-width:620px){#tabs a::before{display:none}}
+@media(max-width:620px){#tabs a::before,.topnav a::before{display:none}.topnav a{padding-inline:6px}}
 
 /* Settings: section index on the left, one card per section on the right. */
 .settings {max-width:1180px;margin:auto}

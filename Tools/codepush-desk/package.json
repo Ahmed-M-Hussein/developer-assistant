@@ -1,0 +1,18 @@
+{
+  "name": "codepush-desk",
+  "version": "1.0.0",
+  "description": "Manage CodePush apps, deployments and releases on Codemagic or a self-hosted server.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "package": "npm install --workspaces=false --no-package-lock && electron-packager . \"CodePush Desk\" --platform=darwin --out=dist --overwrite --icon=build/icon.icns --app-bundle-id=local.codepush-desk --ignore=\"^/(dist|build)($|/)\" --osx-sign --osx-notarize.keychainProfile=release-merger"
+  },
+  "dependencies": {
+    "yazl": "^3.3.1"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.7.0"
+  },
+  "productName": "CodePush Desk"
+}

@@ -337,7 +337,12 @@ const api = {
   // Every repository the user can see in a collection, as {project, name}.
   async repositories(collectionName) {
     if (!live) return [{project:"Mobile",name:"mobile-app"},{project:"Web",name:"web-app"},{project:"Platform",name:"api-gateway"}];
-    const list = (await ado(apiUrl(server + "/" + encodeURIComponent(collectionName) + "/_apis/git/repositories"))).value || [];
+    const read = async base => (await ado(apiUrl(base + "/_apis/git/repositories"))).value || [];
+    // Some accounts cannot list a whole collection. Offer at least the current project's repositories.
+    const list = await read(server + "/" + encodeURIComponent(collectionName)).catch(error => {
+      if (collectionName !== repoContext.c) throw error;
+      return read(project).catch(() => { throw error; });
+    });
     return list.filter(r => !r.isDisabled).map(r => ({project:r.project.name,name:r.name})).sort((a,b) => (a.project + a.name).localeCompare(b.project + b.name));
   },
   async branches(repositoryId) {

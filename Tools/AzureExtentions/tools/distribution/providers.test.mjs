@@ -76,3 +76,27 @@ for (const [provider,server,base] of [
   await assert.rejects(api.list("active"),/Settings/);
   assert.equal(calls.length,count);
 });
+
+test("Azure repository list falls back to the current project when the collection is refused",async () => {
+  const dir = new URL("../../outputs/review-inbox/",import.meta.url);
+  const source = ["common.js","data.js"].map(file => readFileSync(new URL(file,dir),"utf8").replace('"use strict";',"")).join("\n");
+  const urls = [];
+  const saved = {server:"https://azure.example.test",c:"Main",p:"Team One",r:"app"};
+  const node = new Proxy(function(){},{get:(_,key) => key === Symbol.toPrimitive ? () => "" : node,apply:() => node,set:() => true});
+  const run = projectAllowed => vm.runInNewContext(source + "\napi",{
+    URL,URLSearchParams,AbortSignal,structuredClone,console,
+    location:{protocol:"chrome-extension:",search:"",pathname:"/index.html",href:"chrome-extension://x/index.html"},
+    localStorage:{getItem:key => key === "reviewDesk.settings" ? JSON.stringify(saved) : null,setItem(){}},
+    sessionStorage:{getItem:() => null,setItem(){}},document:node,addEventListener(){},
+    fetch:async url => {
+      urls.push(String(url));
+      const allowed = projectAllowed && String(url).includes("/Team%20One/");
+      return {status:allowed ? 200 : 403,ok:allowed,headers:new Map([["content-type","application/json"]]),json:async () => allowed ? {value:[{name:"app",project:{name:"Team One"}}]} : {message:"no collection access"}};
+    }
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(await run(true).repositories("Main"))),[{project:"Team One",name:"app"}]);
+  assert.match(urls[0],/\/Main\/_apis\/git\/repositories\?/);
+  assert.match(urls[1],/\/Main\/Team%20One\/_apis\/git\/repositories\?/);
+  await assert.rejects(run(false).repositories("Main"),/no collection access/);
+  await assert.rejects(run(true).repositories("Other"),/no collection access/);
+});

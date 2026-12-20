@@ -565,7 +565,7 @@ async function createPage() {
   const source = field(form,"Source branch","input",params.get("source") || "");
   const target = field(form,"Target branch","input",params.get("target") ?? (branch(repository.defaultBranch) || "develop"));
   source.setAttribute("list",sourceList.id); target.setAttribute("list",targetList.id);
-  for (const input of [source,target]) { input.required = true; input.autocomplete = "off"; }
+  for (const input of [source,target]) { input.required = true; input.autocomplete = "off"; offerAllOptions(input); }
   const forkId = () => sourceRepo?.value || null;
   if (sourceRepo) sourceRepo.onchange = async () => {
     duplicatesConfirmed = false; previewArea.replaceChildren();
@@ -656,6 +656,7 @@ async function loadPage() {
   $("branchesLink").href = repoLink("branches.html");
   $("releasesLink").href = repoLink("release.html");
   $("context").textContent = repoContext.p + "  /  " + repoContext.r;
+  repositoryPicker("index.html"); // A PR belongs to one repository, so switching opens the other one's inbox.
   if (params.has("create")) return createPage();
   if (!Number.isInteger(prId) || prId <= 0) throw Error("Invalid pull request number.");
   const pageLoader = loader("Loading pull request…");

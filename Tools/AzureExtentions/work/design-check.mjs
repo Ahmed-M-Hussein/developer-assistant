@@ -64,22 +64,51 @@ try {
   ({sessionId}=await send("Target.attachToTarget",{targetId,flatten:true}));
   await send("Runtime.enable"); await size(1440,960);
   await page("index.html",".row .prsummary");
+  await run("localStorage.setItem(ticketRulesKey,JSON.stringify([{prefix:'AD',base:'https://tickets.example.com/browse/'}]))");
+  await page("index.html",".row .prsummary");
   await screen("inbox");
-  // Repository picker: every repository is offered, typing does not navigate, choosing an option does.
-  await waitForPage("index.html","#repoList option:nth-child(3)");
-  assert.equal(await run("repoPick.value"),"");
-  assert.equal(await run("repoPick.placeholder"),"Mobile / mobile-app");
-  await run("repoPick.focus()"); await send("Input.insertText",{text:"Web / web-app"});
-  await new Promise(r=>setTimeout(r,200));
+  // Repository picker, with real clicks: opens on click with every repository, search narrows it, choosing one opens it.
+  const option="#repoList [role=option]";
+  const clickOn=async selector=>{
+    const [x,y]=await run("(()=>{const r=document.querySelector("+JSON.stringify(selector)+").getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()");
+    for(const type of ["mousePressed","mouseReleased"]) await send("Input.dispatchMouseEvent",{type,x,y,button:"left",clickCount:1});
+  };
+  const listed=()=>run("[...document.querySelectorAll('#repoList [role=option]')].filter(o=>o.checkVisibility()).map(o=>o.textContent)");
+  const pressKey=async key=>{for(const type of ["keyDown","keyUp"]) await send("Input.dispatchKeyEvent",{type,key,code:key,windowsVirtualKeyCode:{ArrowDown:40,Enter:13,Escape:27}[key],...(key==="Enter"&&type==="keyDown"&&{text:"\r"})});};
+  const repoIs=async name=>{for(let i=0;i<40 && await run("repoContext.r").catch(()=>"")!==name;i++) await new Promise(r=>setTimeout(r,50));assert.equal(await run("repoContext.r"),name);};
+  await waitForPage("index.html",option+":nth-child(3)");
+  assert.deepEqual(await listed(),[]);
+  await clickOn("#repoPick");
+  assert.deepEqual(await listed(),["Mobile / mobile-app","Web / web-app","Platform / api-gateway"]);
+  await screen("repo-picker");
+  await send("Input.insertText",{text:"web"});
+  assert.deepEqual(await listed(),["Web / web-app"]);
   assert.equal(await run("repoContext.r"),"mobile-app");
-  for(const [value,name,event] of [["Web / web-app","web-app","new Event('input')"],["Mobile / mobile-app","mobile-app","new InputEvent('input',{inputType:'insertReplacementText'})"]]) {
-    await run("repoPick.value="+JSON.stringify(value)+";repoPick.dispatchEvent("+event+")");
-    for(let i=0;i<40 && await run("repoContext.r").catch(()=>"")!==name;i++) await new Promise(r=>setTimeout(r,50));
-    assert.equal(await run("repoContext.r"),name);
-    await waitForPage("index.html","#repoList option:nth-child(3)");
+  await pressKey("Escape");
+  assert.deepEqual(await listed(),[]);
+  await clickOn("#repoPick"); await clickOn(option);
+  await repoIs("web-app"); await waitForPage("index.html",option+":nth-child(3)");
+  await clickOn("#repoPick"); await pressKey("ArrowDown"); await pressKey("Enter");
+  await repoIs("mobile-app"); await waitForPage("index.html",option+":nth-child(3)");
+  // A refused or empty listing says so inside the open list.
+  await run("api.repositories=async()=>{throw Error('Access denied')};collectionPick.onchange()");
+  await new Promise(r=>setTimeout(r,50));
+  assert.match(await run("document.querySelector('.repoMenu p').checkVisibility()&&document.querySelector('.repoMenu p').textContent"),/Access denied/);
+  await run("api.repositories=async()=>[];collectionPick.onchange()");
+  await new Promise(r=>setTimeout(r,50));
+  assert.match(await run("document.querySelector('.repoMenu p').textContent"),/returned no repositories/);
+  await page("index.html",".row .prsummary");
+  // Every page can switch repository. A PR opens the other repository's inbox; a release keeps its tag.
+  const prUrl=await run("document.querySelector('.prsummary').href");
+  for(const [from,to,tag] of [[prUrl,"index.html",null],["branches.html","branches.html",null],["branches.html?branch=main","branches.html",null],["release.html?tag=hotfix","release.html","hotfix"],["pr.html?create=1","index.html",null]]) {
+    await page(from,option+":nth-child(3)");
+    await clickOn("#repoPick"); await clickOn(option+":nth-child(2)");
+    await repoIs("web-app");
+    await waitForPage(to,option+":nth-child(3)");
+    assert.deepEqual(await run("[repoContext.r,new URLSearchParams(location.search).get('tag'),new URLSearchParams(location.search).get('branch')]"),["web-app",tag,null]);
   }
-  await waitForPage("index.html",".row .prsummary");
-  console.log("Repository picker passed: all repositories offered, typing stays, choosing opens.");
+  await page("index.html",".row .prsummary");
+  console.log("Repository picker passed: opens on click, search, keyboard, refused and empty lists, every page.");
   const count=await run("document.querySelectorAll('.row').length");
   assert.ok(count>=2);
   await run("query.value='#1842, #1841';query.dispatchEvent(new Event('input'))");
@@ -136,6 +165,20 @@ try {
   const pickVote = vote=>run("document.querySelector('#reviewBar input[value=\""+vote+"\"]').click()");
   const submitVote = ()=>run("$('reviewBar').requestSubmit()");
   const ownVote = ()=>run("api.pr(prId).then(p=>p.reviewers.find(r=>r.id==='sample-self')?.vote)");
+  // Change target: focusing the prefilled field empties it so every branch is offered; leaving it untouched restores it.
+  await run("document.querySelector('.retarget button').click();const retargetInput=document.querySelector('.retarget input')");
+  assert.deepEqual(await run("[document.activeElement===retargetInput,retargetInput.value,retargetInput.placeholder]"),[true,"","develop"]);
+  assert.ok(await run("retargetInput.list.options.length")>1);
+  await run("retargetInput.blur()");
+  assert.equal(await run("retargetInput.value"),"develop");
+  await run("retargetInput.focus()"); await send("Input.insertText",{text:"main"});
+  await run("retargetInput.form.requestSubmit()");
+  for(let i=0;i<40 && await run("api.pr(prId).then(p=>branch(p.targetRefName))").catch(()=>"")!=="main";i++) await new Promise(r=>setTimeout(r,50));
+  assert.equal(await run("api.pr(prId).then(p=>branch(p.targetRefName))"),"main");
+  await run("api.update(prId,{targetRefName:'refs/heads/develop'})");
+  await page(pr,".prLabels");
+  console.log("Change target passed: all branches offered, untouched value restored, target changed.");
+  await run("const labelPart=s=>document.querySelector('.prLabels '+s);const editFirst=()=>labelPart('[aria-label^=\"Edit label\"]').click()");
   await run("editFirst();labelPart('input').value='pending label';document.querySelector('.retarget button').click();document.querySelector('.retarget input').value='pending target'");
   await pickVote(10);await submitVote();
   assert.equal(await ownVote(),10);
@@ -228,7 +271,12 @@ try {
   const branchStats = await run("rows.filter(b=>['feature/AD-64371','release/demo'].includes(b.name)).map(({name,...stats})=>stats)");
   assert.equal(branchStats.length,2);
   assert.deepEqual(branchStats[0],branchStats[1]);
-  assert.equal(await run("new URL(document.querySelector('.branchrow .ghostlink').href).searchParams.get('source')"),"feature/AD-64371");
+  assert.equal(await run("document.querySelector('.branchrow .branchMenuButton').click();new URL(document.querySelector('#branchMenu .ghostlink').href).searchParams.get('source')"),"feature/AD-64371");
+  // New PR: both branch fields open with every branch, and keep their prefilled value when untouched.
+  await page("pr.html?create=1&source=fix&target=develop","[list=targetBranches]");
+  for(const [name,value] of [["sourceBranches","fix"],["targetBranches","develop"]]) {
+    assert.deepEqual(await run("(()=>{const i=document.querySelector('[list="+name+"]');i.focus();const open=i.value;i.blur();return [open,i.value]})()"),["",value]);
+  }
   await page("release.html","#checkForm");
   assert.equal(await run("api.branchTip('feature/AD-64371')"),"m1830merge");
   assert.equal(await run("api.branchTip('release/demo')"),"m1830merge");

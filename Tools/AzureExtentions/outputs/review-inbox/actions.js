@@ -529,6 +529,7 @@ function retargetForm(pr, compact = false) {
   const retarget = element("form",null,"toolbar");
   const target = field(retarget,"Retarget to","input",branch(pr.targetRefName)); target.required = true;
   const list = element("datalist"); list.id = "retargetBranches"; target.setAttribute("list",list.id);
+  offerAllOptions(target);
   api.branches().then(names => names.filter(n => n !== branch(pr.sourceRefName)).forEach(n => list.append(new Option(n)))).catch(() => {});
   retarget.append(list);
   submitter(retarget,"Change target",async () => {
@@ -542,7 +543,7 @@ function retargetForm(pr, compact = false) {
   open.type = "button";
   open.title = "Change the branch this PR merges into";
   retarget.hidden = true;
-  open.onclick = () => { retarget.hidden = false; open.hidden = true; target.select(); };
+  open.onclick = () => { retarget.hidden = false; open.hidden = true; target.focus(); };
   target.onkeydown = event => { if (event.key === "Escape") { retarget.hidden = true; open.hidden = false; open.focus(); } };
   box.append(open,retarget);
   return box;

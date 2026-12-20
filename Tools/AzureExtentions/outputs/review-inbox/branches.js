@@ -8,6 +8,7 @@ $("mode").textContent = live ? "Repository view" : "Sample data";
 $("prsLink").href = repoLink("index.html");
 $("branchesLink").href = repoLink("branches.html");
 $("releasesLink").href = repoLink("release.html");
+repositoryPicker("branches.html");
 $("crumb").textContent = repoContext.c + " / " + repoContext.p;
 $("repoName").textContent = repoContext.r;
 $("repoLink").href = selectedBranch ? azureBranch(selectedBranch) : repo + (provider === "gitlab" ? "/-/branches" : "/branches");

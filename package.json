@@ -5,6 +5,8 @@
   "workspaces": ["Tools/*"],
   "scripts": {
     "release-merger": "npm start -w release-merger",
-    "release-merger:package": "npm run package -w release-merger"
+    "release-merger:package": "npm run package -w release-merger",
+    "codepush-desk": "npm start -w codepush-desk",
+    "codepush-desk:package": "npm run package -w codepush-desk"
   }
 }
