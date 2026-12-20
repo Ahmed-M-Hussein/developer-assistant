@@ -115,10 +115,10 @@ aside .prtools a {border:1px solid var(--border);background:var(--bg-subtle);pad
 .branchMenu hr {border:0;border-top:1px solid var(--border-muted);margin:4px}
 .branchDialog {width:min(440px,calc(100% - 24px));padding:0;border:1px solid var(--border);border-radius:12px;background:var(--bg);color:var(--fg);box-shadow:var(--overlay)}
 .branchDialog::backdrop {background:rgb(10 19 42 / 45%)}
-#branchChangeForm {display:grid;gap:12px;padding:22px;overflow-wrap:anywhere}
-#branchChangeForm label {display:grid;gap:6px}
-#branchChangeError {color:var(--danger);margin:0}
-#branchChangeError:empty {display:none}
+#branchChangeForm,#moveForm {display:grid;gap:12px;padding:22px;overflow-wrap:anywhere}
+#branchChangeForm label,#moveForm label {display:grid;gap:6px}
+#branchChangeError,#moveError {color:var(--danger);margin:0}
+#branchChangeError:empty,#moveError:empty {display:none}
 .branchDelete,.branchDelete:hover {background:var(--danger);border-color:transparent;color:var(--bg)}
 .branchTabs {display:flex;flex-wrap:wrap;gap:4px;margin:0 0 10px}
 .branchTabs a {padding:6px 10px;border:1px solid transparent;border-radius:5px;color:var(--fg-muted)}

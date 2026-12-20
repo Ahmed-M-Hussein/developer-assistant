@@ -527,13 +527,9 @@ function retargetForm(pr, compact = false) {
   api.branches().then(names => names.filter(n => n !== branch(pr.sourceRefName)).forEach(n => list.append(new Option(n)))).catch(() => {});
   retarget.append(list);
   submitter(retarget,"Change target",async () => {
-    const ref = "refs/heads/" + branch(target.value.trim());
-    if (ref === pr.targetRefName) throw Error("Choose a different target branch.");
-    if (ref === pr.sourceRefName) throw Error("The target cannot be the source branch.");
-    await api.update(prId,{targetRefName:ref});
-    const latest = await api.pr(prId);
-    if (latest.targetRefName !== ref) throw Error("The server did not change the target. Your Azure DevOps version may not support retargeting.");
-    return "Target changed to " + branch(ref) + ".";
+    const name = branch(target.value.trim());
+    await api.retarget(pr,name);
+    return "Target changed to " + name + ".";
   });
   if (!compact) { box.append(retarget,element("p","Retargeting needs a server version that supports it; otherwise Azure DevOps keeps the current target.","meta")); return box; }
   box.classList.add("compact");

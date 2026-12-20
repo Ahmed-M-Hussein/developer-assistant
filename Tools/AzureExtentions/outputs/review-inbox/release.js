@@ -172,6 +172,7 @@ function visiblePRs() {
 function updateBranchCopy() {
   $("branchList").hidden = true;
   $("copyBranches").disabled = $("toMerger").disabled = !loadedTag || loadedTag !== tag() || !visiblePRs().some(pr => branch(pr.sourceRefName));
+  updateMove();
 }
 $("tag").addEventListener("input",updateBranchCopy);
 const sourceBranches = () => [...new Set(visiblePRs().map(pr => branch(pr.sourceRefName)).filter(Boolean))];
@@ -253,11 +254,20 @@ function draw() {
   drawBulk();
 }
 
+// "Move" changes the PRs' target branch. It covers the selected PRs, or every open PR shown when none are selected.
+const movablePRs = () => (picked.size ? prs.filter(pr => picked.has(pr.pullRequestId)) : visiblePRs()).filter(pr => pr.status === "active");
+function updateMove() {
+  const button = $("moveAll");
+  button.textContent = picked.size ? "Move " + picked.size + " selected to branch…" : "Move all to branch…";
+  button.disabled = button.classList.contains("busy") || !loadedTag || loadedTag !== tag() || !movablePRs().length;
+}
+
 function drawBulk() {
   for (const id of picked) if (!prs.some(pr => pr.pullRequestId === id && pr.status === "active")) picked.delete(id);
   const boxes = [...$("rows").querySelectorAll("input:not(:disabled)")];
   $("bulkbar").hidden = !picked.size;
   $("pickedCount").textContent = picked.size + " selected";
+  updateMove();
   $("pickAll").checked = boxes.length > 0 && boxes.every(box => box.checked);
   $("pickAll").indeterminate = !$("pickAll").checked && boxes.some(box => box.checked);
 }
@@ -320,12 +330,12 @@ async function loadTags() {
   try { fillTags([...await api.list("active"),...await api.list("completed")]); } catch {}
 }
 
-async function bulk(button, verb, perform, confirmText) {
-  const ids = [...picked];
+async function bulk(button, verb, perform, confirmText, ids = [...picked]) {
+  const byId = new Map(prs.map(pr => [pr.pullRequestId,pr]));
   if (confirmText && !confirm(confirmText.replaceAll("{n}",ids.length).replaceAll("{tag}",tag()))) return;
   setBusy(button,true);
   $("feedback").replaceChildren(loader(verb + " " + ids.length + " pull requests…"));
-  const failed = await runAll(ids,id => perform(prs.find(pr => pr.pullRequestId === id)));
+  const failed = await runAll(ids,id => perform(byId.get(id)));
   setBusy(button,false);
   picked.clear();
   await refresh();
@@ -343,6 +353,38 @@ $("autocomplete").onclick = () => bulk($("autocomplete"),"Setting auto-complete 
   await api.update(pr.pullRequestId,{autoCompleteSetBy:{id:me.id},completionOptions:{mergeStrategy:strategy,squashMerge:strategy === "squash",mergeCommitMessage:"Merged PR " + pr.pullRequestId + ": " + pr.title,deleteSourceBranch:false,transitionWorkItems:true}});
 },"Set auto-complete on {n} pull requests? Each one merges by itself once its reviews and checks pass. The source branches are kept.");
 $("untag").onclick = () => bulk($("untag"),"Removing from release",pr => api.removeLabel(pr.pullRequestId,tag()),"Remove the tag “{tag}” from {n} pull requests?");
+let moving = [];
+$("moveAll").onclick = async () => {
+  moving = movablePRs();
+  const n = moving.length, auto = moving.filter(pr => pr.autoCompleteSetBy).length;
+  if (!n) return;
+  $("moveForm").reset();
+  $("moveError").textContent = "";
+  $("moveMessage").textContent = "Changes the branch that " + (n === 1 ? "1 open PR merges" : n + " open PRs merge") + " into: " +
+    moving.map(pr => "#" + pr.pullRequestId).join(", ") + ". Source branches stay as they are. Completed PRs are not changed.";
+  $("moveWarning").hidden = !auto;
+  $("moveWarning").textContent = auto + (auto === 1 ? " PR has" : " PRs have") + " auto-complete on and may merge into the new branch as soon as its policies pass.";
+  $("moveDialog").showModal();
+  try { $("moveOptions").replaceChildren(...(await api.branches()).map(name => new Option(name))); }
+  catch { $("moveTarget").placeholder = "Enter the exact branch name"; }
+};
+$("cancelMove").onclick = () => $("moveDialog").close();
+$("moveTarget").oninput = () => { $("moveError").textContent = ""; };
+$("moveForm").onsubmit = async event => {
+  event.preventDefault();
+  const name = branch($("moveTarget").value.trim()), submit = $("submitMove");
+  if (submit.disabled) return;
+  const list = moving.filter(pr => branch(pr.targetRefName) !== name);
+  setBusy(submit,true);
+  try {
+    if (!name || !await api.branchTip(name)) throw Error("Branch “" + name + "” was not found. Check the spelling and case.");
+    if (!list.length) throw Error("These PRs already target “" + name + "”.");
+  } catch (error) { $("moveError").textContent = error.message; return; }
+  finally { setBusy(submit,false); }
+  if (!$("moveDialog").open) return; // Cancelled while the branch was being checked.
+  $("moveDialog").close();
+  await bulk($("moveAll"),"Moving to " + name + ":",pr => api.retarget(pr,name),"",list.map(pr => pr.pullRequestId));
+};
 $("clear").onclick = () => { picked.clear(); draw(); };
 $("pickAll").onchange = () => {
   for (const box of $("rows").querySelectorAll("input:not(:disabled)")) { box.checked = $("pickAll").checked; box.onchange(); }

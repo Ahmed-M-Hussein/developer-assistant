@@ -318,7 +318,6 @@ async function loadRepositories() {
   try {
     repoChoices = await api.repositories($("collectionPick").value);
     $("repoList").append(...repoChoices.map(r => new Option(repoLabel(r))));
-    $("repoPick").placeholder = "Search " + repoChoices.length + " repositories";
   } catch (error) { $("feedback").textContent = "Could not list repositories: " + error.message; }
 }
 api.collections().then(names => {
@@ -326,12 +325,17 @@ api.collections().then(names => {
   $("collectionPick").value = repoContext.c;
   loadRepositories();
 });
-$("repoPick").value = repoContext.p + " / " + repoContext.r;
-$("repoPick").onfocus = () => $("repoPick").select();
-$("collectionPick").onchange = () => { $("repoPick").value = ""; loadRepositories(); };
+// The current repository is a placeholder, not a value: browsers filter datalist options by the value, which would hide every other repository.
+$("repoPick").placeholder = repoContext.p + " / " + repoContext.r;
+// Choosing an option opens it. Typing a full name does not, because a longer name can start with it.
+$("repoPick").oninput = event => {
+  if ((!event.inputType || event.inputType === "insertReplacementText") && repoChoices.some(r => repoLabel(r) === $("repoPick").value)) $("repoForm").requestSubmit();
+};
+$("collectionPick").onchange = () => { $("repoPick").value = ""; $("repoPick").placeholder = "project / repository"; loadRepositories(); };
 $("repoForm").onsubmit = event => {
   event.preventDefault();
   const typed = $("repoPick").value.trim().toLowerCase();
+  if (!typed) { $("repoPick").focus(); $("feedback").textContent = "Type or choose a repository first."; return; }
   const matches = repoChoices.filter(r => repoLabel(r).toLowerCase().includes(typed));
   const found = repoChoices.find(r => repoLabel(r).toLowerCase() === typed) || (matches.length === 1 ? matches[0] : null);
   if (!found) { $("feedback").textContent = matches.length ? matches.length + " repositories match. Pick one from the list." : "No repository matches “" + $("repoPick").value + "”."; return; }

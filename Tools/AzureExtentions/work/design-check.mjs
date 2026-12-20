@@ -65,6 +65,21 @@ try {
   await send("Runtime.enable"); await size(1440,960);
   await page("index.html",".row .prsummary");
   await screen("inbox");
+  // Repository picker: every repository is offered, typing does not navigate, choosing an option does.
+  await waitForPage("index.html","#repoList option:nth-child(3)");
+  assert.equal(await run("repoPick.value"),"");
+  assert.equal(await run("repoPick.placeholder"),"Mobile / mobile-app");
+  await run("repoPick.focus()"); await send("Input.insertText",{text:"Web / web-app"});
+  await new Promise(r=>setTimeout(r,200));
+  assert.equal(await run("repoContext.r"),"mobile-app");
+  for(const [value,name,event] of [["Web / web-app","web-app","new Event('input')"],["Mobile / mobile-app","mobile-app","new InputEvent('input',{inputType:'insertReplacementText'})"]]) {
+    await run("repoPick.value="+JSON.stringify(value)+";repoPick.dispatchEvent("+event+")");
+    for(let i=0;i<40 && await run("repoContext.r").catch(()=>"")!==name;i++) await new Promise(r=>setTimeout(r,50));
+    assert.equal(await run("repoContext.r"),name);
+    await waitForPage("index.html","#repoList option:nth-child(3)");
+  }
+  await waitForPage("index.html",".row .prsummary");
+  console.log("Repository picker passed: all repositories offered, typing stays, choosing opens.");
   const count=await run("document.querySelectorAll('.row').length");
   assert.ok(count>=2);
   await run("query.value='#1842, #1841';query.dispatchEvent(new Event('input'))");
@@ -264,6 +279,34 @@ try {
   await verifyBranch("release/next");
   assert.deepEqual(await branchLabels(),["Not in branch","Merged"]);
   console.log("Release checks passed: multiple matches, PR number, ancestry, wrong branch, open PR, unknown, stale result.");
+  // Move all: validates the branch, skips completed PRs, reports failures, and respects the selection.
+  await page("release.html?tag=i18n","#rows .rowactions");
+  const settle=async expression=>{for(let i=0;i<60;i++){if(await run(expression))return;await new Promise(r=>setTimeout(r,50));}throw Error("Timed out: "+expression);};
+  const moveTo=async name=>{await run("$('moveAll').click();$('moveTarget').value="+JSON.stringify(name)+";$('moveForm').requestSubmit()");await settle("!$('moveDialog').open&&!$('moveAll').classList.contains('busy')||!!$('moveError').textContent");};
+  const targetOf=id=>run("api.pr("+id+").then(pr=>branch(pr.targetRefName))");
+  await settle("!$('moveAll').disabled");
+  const openId=await run("prs.find(pr=>pr.status==='active').pullRequestId");
+  await moveTo("missing");
+  assert.match(await run("$('moveError').textContent"),/not found/);
+  await screen("release-move");
+  await run("$('cancelMove').click()");
+  await moveTo("develop");
+  assert.match(await run("$('moveError').textContent"),/already target/);
+  await run("$('cancelMove').click()");
+  await moveTo("refs/heads/main");
+  assert.match(await run("$('feedback').textContent"),/Done: moving to main: 1 of 1/);
+  assert.equal(await targetOf(openId),"main");
+  assert.equal(await targetOf(1830),"develop");
+  await run("const realUpdate=api.update;api.update=async()=>{}");
+  await moveTo("develop");
+  assert.match(await run("$('feedback').textContent"),/0 of 1.*Failed: #\d+ .*did not change the target/);
+  await run("api.update=realUpdate;$('pickAll').click()");
+  assert.match(await run("$('moveAll').textContent"),/1 selected/);
+  await moveTo("develop");
+  assert.equal(await targetOf(openId),"develop");
+  await run("$('show').value='merged';$('show').oninput()");
+  assert.equal(await run("$('moveAll').disabled"),true);
+  console.log("Move all passed: missing branch, same target, completed skipped, server ignores change, selection, no open PRs.");
   await page("release.html?tag=hotfix","#rows .rowactions");
   await run("$('addPRs').click()");
   await waitForPage("index.html",".prsummary");
