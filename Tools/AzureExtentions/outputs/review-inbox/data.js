@@ -548,15 +548,6 @@ const api = {
       return structuredClone(pr);
     });
   },
-  // Change the branch a PR merges into, verified by reading the PR back: older servers ignore the change without an error.
-  async retarget(pr, name) {
-    const ref = "refs/heads/" + name;
-    if (ref === pr.targetRefName) throw Error("Choose a different target branch.");
-    if (ref === pr.sourceRefName && !pr.forkSource?.repository) throw Error("The target cannot be the source branch.");
-    await api.update(pr.pullRequestId,{targetRefName:ref});
-    const latest = await api.pr(pr.pullRequestId);
-    if (latest.targetRefName !== ref) throw Error("The server did not change the target. Your Azure DevOps version may not support retargeting.");
-  },
   async setReviewer(id, reviewerId, body) {
     if (live) return ado(prUrl(id,"/reviewers/" + encodeURIComponent(reviewerId)),"PUT",body);
     sampleWrite(id,pr => {
@@ -651,3 +642,13 @@ const api = {
     return {...done,generatedRefName};
   }
 };
+// Change the branch a PR merges into, verified by reading the PR back: older servers ignore the change without an error.
+// Not an `api` method, so it works with every provider through its own `update` and `pr`.
+async function retargetPR(pr, name) {
+  const ref = "refs/heads/" + name;
+  if (ref === pr.targetRefName) throw Error("Choose a different target branch.");
+  if (ref === pr.sourceRefName && !pr.forkSource?.repository) throw Error("The target cannot be the source branch.");
+  await api.update(pr.pullRequestId,{targetRefName:ref});
+  const latest = await api.pr(pr.pullRequestId);
+  if (latest.targetRefName !== ref) throw Error("The server did not change the target. Your server may not support retargeting.");
+}

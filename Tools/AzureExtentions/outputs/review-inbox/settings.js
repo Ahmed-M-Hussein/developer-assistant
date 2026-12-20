@@ -12,20 +12,51 @@ function say(id, text, error = false) {
   status.textContent = text;
   status.classList.toggle("error",error);
 }
-$("serverUrl").value = settings.server || "";
-$("defaultCollection").value = settings.c || "DefaultCollection";
-$("defaultProject").value = settings.p || "";
-$("defaultRepository").value = settings.r || "";
+const selectProvider = $("provider");
+selectProvider.value = settings.provider || "azure";
+function connectionFields() {
+  const kind = selectProvider.value, azure = kind === "azure", cloud = kind === "bitbucket";
+  const saved = kind === (settings.provider || "azure") ? settings : {};
+  $("serverUrl").value = saved.server || ({github:"https://github.com",gitlab:"https://gitlab.com",bitbucket:"https://bitbucket.org"})[kind] || "";
+  $("serverUrl").readOnly = cloud;
+  $("defaultCollection").parentElement.hidden = !azure;
+  $("defaultCollection").value = azure ? saved.c || "DefaultCollection" : providerNames[kind];
+  $("ownerLabel").textContent = ({azure:"Default project",github:"Owner or organization",gitlab:"Namespace (including subgroups)",bitbucket:"Workspace",datacenter:"Project key"})[kind];
+  $("defaultProject").value = saved.p || "";
+  $("defaultRepository").value = saved.r || "";
+  $("accountLabel").textContent = cloud ? "Atlassian account email" : "Bitbucket username";
+  $("account").parentElement.hidden = !cloud && kind !== "datacenter";
+  $("account").required = cloud || kind === "datacenter";
+  $("account").value = saved.account || "";
+  $("token").parentElement.hidden = azure;
+  $("token").required = !azure;
+  $("token").value = "";
+  $("authHint").textContent = azure ? "Sign in to Azure DevOps in this browser." :
+    cloud ? "Use a scoped Bitbucket API token and your Atlassian email." :
+    "Enter a personal access token for this HTTPS server. Grant only the repository access you need.";
+}
+connectionFields();
+selectProvider.onchange = connectionFields;
+$("serverUrl").oninput = () => { $("token").value = ""; };
 $("serverForm").onsubmit = async event => {
   event.preventDefault();
   try {
-    const url = new URL($("serverUrl").value.trim());
-    if (!["https:","http:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
-      throw Error("Use an HTTP or HTTPS URL without credentials, query, or fragment.");
+    const kind = selectProvider.value, url = new URL($("serverUrl").value.trim());
+    if ((url.protocol !== "https:" && !(kind === "azure" && url.protocol === "http:")) || url.username || url.password || url.search || url.hash)
+      throw Error("Enter an HTTPS server URL without credentials, query, or fragment.");
+    const next = {...(kind !== "azure" && {provider:kind}),server:url.href.replace(/\/+$/,""),c:$("defaultCollection").value.trim(),p:$("defaultProject").value.trim(),r:$("defaultRepository").value.trim()};
+    if (kind === "bitbucket" && next.server !== "https://bitbucket.org") throw Error("Use bitbucket.org for Bitbucket Cloud.");
+    if (kind !== "azure" && (!validRepo(next.p,next.r,kind) || !$("token").value.trim())) throw Error("Check the namespace, repository and access token.");
+    const origin = new URL(apiBase(kind,next.server)).origin;
+    if (live && !await (globalThis.browser || chrome).permissions.request({origins:[origin+"/*"]})) throw Error("Access to " + origin + " was not granted.");
+    if (live) {
+      if (kind === "azure") await (globalThis.browser || chrome).storage.session.remove("reviewAuth");
+      else {
+        if ($("account").required) next.account = $("account").value.trim();
+        await (globalThis.browser || chrome).storage.session.set({reviewAuth:{kind,server:next.server,token:$("token").value.trim(),account:next.account || ""}});
+      }
     }
-    // Ask for access to this host only. Must run before any other await so the click still counts as a user gesture.
-    if (live && !await chrome.permissions.request({origins:[url.origin + "/*"]})) throw Error("Access to " + url.origin + " was not granted.");
-    const next = {server:url.href.replace(/\/+$/,""),c:$("defaultCollection").value.trim(),p:$("defaultProject").value.trim(),r:$("defaultRepository").value.trim()};
+    $("token").value = "";
     localStorage.setItem(settingsKey,JSON.stringify(next));
     localStorage.setItem("reviewDesk.repo",JSON.stringify({c:next.c,p:next.p,r:next.r}));
     navLinks(new URLSearchParams({c:next.c,p:next.p,r:next.r}));
@@ -85,9 +116,9 @@ $("fieldsForm").onsubmit = event => {
 };
 // Export and import: the three saved sections above, as one JSON file.
 $("exportSettings").onclick = () => {
-  const data = {app:"Azure Review Desk",version:1,connection:JSON.parse(localStorage.getItem(settingsKey) || "{}"),ticketRules:loadTicketRules(),descriptionFields:loadDescriptionFields()};
+  const data = {app:"Review Desk",version:1,connection:JSON.parse(localStorage.getItem(settingsKey) || "{}"),ticketRules:loadTicketRules(),descriptionFields:loadDescriptionFields()};
   const a = link("",URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"})));
-  a.download = "azure-review-desk-settings.json";
+  a.download = "review-desk-settings.json";
   a.click();
   URL.revokeObjectURL(a.href);
   say("backupStatus","Exported.");
@@ -100,17 +131,20 @@ $("importFile").onchange = async () => {
   try {
     let data;
     try { data = JSON.parse(await file.text()); } catch { throw Error("This file is not valid JSON."); }
-    if (data?.app !== "Azure Review Desk") throw Error("This is not an Azure Review Desk settings file.");
+    if (!["Review Desk","Azure Review Desk"].includes(data?.app)) throw Error("This is not a Review Desk settings file.");
     const {connection = {},ticketRules = [],descriptionFields = []} = data;
     if (typeof connection !== "object" || !Array.isArray(ticketRules) || !Array.isArray(descriptionFields)) throw Error("The settings file is damaged.");
     // Fill the forms and submit them, so imports go through the same checks as typing the values in.
     $("ticketRows").replaceChildren();
     ticketRules.forEach(rule => addTicketRow({prefix:String(rule?.prefix ?? ""),base:String(rule?.base ?? "")}));
     $("descriptionFields").value = descriptionFields.map(String).join("\n");
+    selectProvider.value = connection.provider || "azure";
+    if (!selectProvider.value) throw Error("Unknown provider.");
+    connectionFields();
     for (const [id,key] of [["serverUrl","server"],["defaultCollection","c"],["defaultProject","p"],["defaultRepository","r"]]) if (connection[key]) $(id).value = String(connection[key]);
     $("ticketForm").requestSubmit(); $("fieldsForm").requestSubmit();
-    if (connection.server) $("serverForm").requestSubmit();
-    say("backupStatus","Imported. Check the message in each tab" + (live && connection.server ? "; if the connection asks for access, click Save connection." : "."));
+    if (connection.server && selectProvider.value === "azure") $("serverForm").requestSubmit();
+    say("backupStatus","Imported. Check the message in each tab" + (live && connection.server ? "; verify the host, enter your token if needed and save the connection." : "."));
   } catch (error) {
     say("backupStatus",error.message,true);
   }

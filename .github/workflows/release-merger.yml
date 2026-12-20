@@ -1,0 +1,81 @@
+name: Package Release Merger
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ['release-merger-v*']
+    paths: ['Tools/release-merger/**', '.github/workflows/release-merger.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, platform: win32, arch: x64 }
+          - { os: ubuntu-latest, platform: linux, arch: x64 }
+          - { os: macos-26, platform: darwin, arch: arm64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: Tools/release-merger
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test ../../test/release-merger-queue.test.cjs ../../test/release-merger-ai.test.cjs
+      - run: npm ci --workspaces=false --ignore-scripts
+      - name: Package desktop app
+        run: |
+          platform=${{ matrix.platform }}
+          arch=${{ matrix.arch }}
+          options=()
+          if [[ "$platform" == darwin ]]; then
+            options=(--icon=build/icon.icns --app-bundle-id=local.release-merger --protocol=release-merger '--protocol-name=Release Merger')
+          fi
+          node_modules/.bin/electron-packager . "Release Merger" --platform="$platform" --arch="$arch" --out=dist --ignore='^/(dist|build)($|/)' "${options[@]}"
+          cd "dist/Release Merger-$platform-$arch"
+          case "$platform" in
+            win32) 7z a -tzip ../Release-Merger-Windows-x64.zip ./* ;;
+            linux) tar -czf ../Release-Merger-Linux-x64.tar.gz . ;;
+            darwin)
+              codesign --force --deep --sign - 'Release Merger.app'
+              codesign --verify --deep --strict 'Release Merger.app'
+              ditto -c -k --keepParent 'Release Merger.app' ../Release-Merger-macOS-arm64-preview.zip ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Release-Merger-${{ matrix.platform }}
+          path: Tools/release-merger/dist/Release-Merger-*
+          if-no-files-found: error
+          compression-level: 0
+  publish:
+    if: startsWith(github.ref, 'refs/tags/release-merger-v')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Release-Merger-*
+          merge-multiple: true
+      - name: Verify and release Windows and Linux packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          win=Release-Merger-Windows-x64.zip
+          linux=Release-Merger-Linux-x64.tar.gz
+          unzip -tq "$win"
+          tar -tzf "$linux" >/dev/null
+          sha256sum "$win" "$linux" > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Release Merger ${GITHUB_REF_NAME#release-merger-v}" \
+            --notes "Extract the archive and run Release Merger with Git on PATH. The Windows ZIP is unsigned. On Windows, install NitroHub Agent 1.0.1 or later to copy the release branch and open the agent queue in one click. Linux does not offer this shortcut. Signed Mac downloads remain on the [catalog](https://ahmed-m-hussein.github.io/developer-assistant/)." \
+            "$win" "$linux" SHA256SUMS.txt

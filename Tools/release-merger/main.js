@@ -1,5 +1,5 @@
 // Release Merger: merges a list of branches into a release branch, pausing on conflicts.
-const { app, BrowserWindow, ipcMain, dialog, shell, nativeTheme } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, clipboard, nativeTheme } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { execFile, spawn } = require('child_process');
@@ -291,6 +291,18 @@ async function listBranches(repo) {
 }
 
 const handlers = {
+  openNitroHubQueue: async (release) => {
+    if (typeof release !== 'string' || !release.trim() || /[\r\n\0]/.test(release)) {
+      throw new Error('Enter a release branch first.');
+    }
+    clipboard.writeText(release.trim());
+    try {
+      await shell.openExternal('nitrohub://queue');
+    } catch {
+      throw new Error('Branch copied. Could not open Queue. Install or update NitroHub Agent.');
+    }
+    return true;
+  },
   state: () => state,
   start,
   continue: cont,

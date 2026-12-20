@@ -134,6 +134,7 @@ function readiness(pr) {
   if (!d) return ["Checking…","draft","review"];
   if (d.policy === "failing") return ["Checks failing","attention","blocked"];
   if (d.policy === "pending") return ["Waiting for review","","review"];
+  if (external) return ["Verify on "+providerNames[provider],"","review"];
   return ["Ready to merge","positive","ready"];
 }
 
@@ -206,7 +207,7 @@ $("copyBranches").onclick = async () => {
 
 function draw() {
   history.replaceState(null,"",repoLink("release.html",Object.fromEntries([["tag",tag()],["show",$("show").value === "all" ? "" : $("show").value]].filter(([,v]) => v))));
-  document.title = (tag() || "Releases") + " · Azure Review Desk";
+  document.title = (tag() || "Releases") + " · Review Desk";
   updateInboxLink();
   drawSummary();
   const list = visiblePRs();
@@ -344,9 +345,10 @@ async function bulk(button, verb, perform, confirmText, ids = [...picked]) {
 }
 $("approve").onclick = () => bulk($("approve"),"Approving",async pr => {
   me = me || await api.me();
-  await api.setReviewer(pr.pullRequestId,me.id,{vote:10});
+  await api.setReviewer(pr.pullRequestId,me.id,{vote:10,sha:pr.lastMergeSourceCommit?.commitId});
 },"Approve {n} pull requests with your vote?");
 // Auto-complete merges each PR by itself once its policies pass, with the first merge type its branch policy allows.
+if (external) $("autocomplete").hidden = true;
 $("autocomplete").onclick = () => bulk($("autocomplete"),"Setting auto-complete on",async pr => {
   me = me || await api.me();
   const strategy = mergeTypes(await api.policies(pr))[0][0];
@@ -383,7 +385,7 @@ $("moveForm").onsubmit = async event => {
   finally { setBusy(submit,false); }
   if (!$("moveDialog").open) return; // Cancelled while the branch was being checked.
   $("moveDialog").close();
-  await bulk($("moveAll"),"Moving to " + name + ":",pr => api.retarget(pr,name),"",list.map(pr => pr.pullRequestId));
+  await bulk($("moveAll"),"Moving to " + name + ":",pr => retargetPR(pr,name),"",list.map(pr => pr.pullRequestId));
 };
 $("clear").onclick = () => { picked.clear(); draw(); };
 $("pickAll").onchange = () => {

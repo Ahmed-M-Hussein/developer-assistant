@@ -1,14 +1,14 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Settings · Azure Review Desk</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="desk.css"><script src="theme.js"></script>
-<script defer src="common.js"></script><script defer src="data.js"></script><script defer src="settings.js"></script></head>
+<title>Settings · Review Desk</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="desk.css"><script src="theme.js"></script>
+<script defer src="common.js"></script><script defer src="data.js"></script><script defer src="providers.js"></script><script defer src="settings.js"></script></head>
 <body><a class="skip" href="#main">Skip to content</a>
-<header><div class="bar"><span class="brand"><span class="logomark" aria-hidden="true">⑂</span>Azure Review Desk</span>
+<header><div class="bar"><span class="brand"><span class="logomark" aria-hidden="true">⑂</span>Review Desk</span>
 <nav class="topnav" aria-label="Sections"><a id="backInbox">Pull requests</a><a id="branchesLink">Branches</a><a id="releasesLink">Releases</a></nav>
 <button id="themeToggle" class="iconbtn" type="button"></button></div></header>
 <main id="main" class="settings">
 <div class="settingshead"><h1>Settings</h1>
-<p class="lede">Connect to Azure DevOps and choose how pull requests are shown. Everything is saved in this browser only.</p></div>
+<p class="lede">Connect to your Git provider and choose how pull requests are shown. Everything is saved in this browser only.</p></div>
 <div class="settingslayout">
 <nav class="settingsnav" aria-label="Settings sections">
 <a href="#connection"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span>Connection<small>Server and default repository</small></span></a>
@@ -19,16 +19,20 @@
 <div class="settingsbody">
 
 <section class="setcard" id="connection" aria-labelledby="connectionTitle">
-<div class="setcardhead"><h2 id="connectionTitle">Azure DevOps connection</h2>
-<p>Sign in to Azure DevOps in this browser. Requests use that session; no password or token is stored here.</p></div>
+<div class="setcardhead"><h2 id="connectionTitle">Repository connection</h2>
+<p id="authHint"></p></div>
 <form id="serverForm">
 <div class="fieldgrid">
-<label class="wide"><span>Base URL</span><input id="serverUrl" type="url" required placeholder="https://dev.azure.com" autocomplete="url">
-<small>Your organization or server, for example https://dev.azure.com or https://tfs.example.com/tfs.</small></label>
+<label class="wide"><span>Provider</span><select id="provider">
+<option value="azure">Azure DevOps</option><option value="github">GitHub / GitHub Enterprise Server</option>
+<option value="gitlab">GitLab / GitLab Self-Managed</option><option value="bitbucket">Bitbucket Cloud</option>
+<option value="datacenter">Bitbucket Data Center</option></select></label>
+<label class="wide"><span>Base URL</span><input id="serverUrl" type="url" required autocomplete="off"><small>Use the server URL including any installation path, without the repository or API path.</small></label>
 <label><span>Collection or organization</span><input id="defaultCollection" required placeholder="DefaultCollection"></label>
-<label><span>Default project</span><input id="defaultProject" required placeholder="Mobile"></label>
-<label class="wide"><span>Default repository</span><input id="defaultRepository" required placeholder="mobile-app">
-<small>Opened first; switch repositories any time from the header.</small></label>
+<label><span id="ownerLabel">Default project</span><input id="defaultProject" required></label>
+<label><span>Default repository</span><input id="defaultRepository" required placeholder="mobile-app"></label>
+<label><span id="accountLabel">Account</span><input id="account" autocomplete="off"></label>
+<label class="wide"><span>Access token</span><input id="token" type="password" autocomplete="off"><small>Kept only for this browser session. Re-enter after restarting. Settings exports exclude tokens.</small></label>
 </div>
 <div class="setcardfoot"><p id="serverStatus" role="status"></p><button class="primary" type="submit">Save connection</button></div>
 </form></section>

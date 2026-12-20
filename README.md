@@ -9,9 +9,10 @@ A monorepo of small tools for everyday developer work.
 | Tool | Description |
 | --- | --- |
 | [Release Merger](Tools/release-merger) | Desktop app (macOS, Windows, Linux) that merges a list of branches into a release branch, pausing on conflicts. |
-| [Azure Review Desk](Tools/AzureExtentions) | Chrome and Firefox extension to search, review and complete Azure DevOps pull requests. |
+| [Review Desk](Tools/AzureExtentions) | Review pull requests in Azure DevOps, GitHub, GitLab and Bitbucket with one Chrome or Firefox extension. |
+| [NitroHub](https://ahmed-m-hussein.github.io/NitroHub.io/download.html) | Turn your phone or tablet into a control deck for your Mac or Windows PC. [Learn how to use workflows](https://ahmed-m-hussein.github.io/developer-assistant/Tools/nitrohub/workflows.html). |
 
 ## Layout
 
 - `index.html` is the static catalog page, served by GitHub Pages from the root of `main`.
-- `Tools/<tool>/` holds each tool. Tools are npm workspaces (`Tools/*`).
+- Local tools are npm workspaces under `Tools/*`. `Tools/nitrohub/` redirects visitors to NitroHub's download page.

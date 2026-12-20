@@ -23,7 +23,7 @@ function entry(parent, title, meta, fresh) {
 }
 function shareBar(extra = {}, azureExtra = {}) {
   const bar = $("share");
-  bar.replaceChildren(copyButton(absolute(prPage(prId,view,extra)),"Copy link"),link("Azure DevOps ↗",azurePR(prId,view,azureExtra),true));
+  bar.replaceChildren(copyButton(absolute(prPage(prId,view,extra)),"Copy link"),link(providerNames[provider]+" ↗",azurePR(prId,view,azureExtra),true));
 }
 const userComments = thread => (thread.comments || []).filter(c => !c.isDeleted && c.commentType !== "system" && c.commentType !== 3);
 const isActiveThread = thread => thread.status === "active" || thread.status === 1 || thread.status === "pending";
@@ -46,6 +46,7 @@ function nextAction(pr, threads, evaluations) {
   if (waiting.length) return ["Review required",names(waiting) + " have not voted.",names(waiting)];
   const pending = evaluations.filter(e => isBlocking(e) && e.status !== "approved" && e.status !== "notApplicable");
   if (pending.length) return ["Wait for checks",pending.map(e => policyName(e) + " (" + e.status + ")").join(", "),"Pipeline / reviewers"];
+  if (external) return ["Verify merge requirements","Check the latest approvals and branch rules on "+providerNames[provider]+".",author];
   return ["Complete the merge","All required reviews and checks pass.",pr.autoCompleteSetBy ? "Auto-complete (" + pr.autoCompleteSetBy.displayName + ")" : author];
 }
 async function overview(pr) {
@@ -80,7 +81,8 @@ async function overview(pr) {
   side.append(element("h3","Labels"));
   side.append(labelEditor(pr,true));
   side.append(element("h3","Work items"));
-  if (!workItems) side.append(element("p","Work items unavailable.","muted"));
+  if (external) side.append(element("p","Open the provider to view linked issues.","muted"));
+  else if (!workItems) side.append(element("p","Work items unavailable.","muted"));
   else if (!workItems.length) side.append(element("p","No linked work items.","muted"));
   for (const w of workItems || []) {
     const row = element("p");
@@ -121,8 +123,8 @@ async function compareFile(target, path, originalPath, kind, beforeCommit, after
     kind.includes("add") ? {text:""} : api.content(originalPath || path,beforeCommit),
     kind.includes("delete") ? {text:""} : api.content(path,afterCommit)
   ]);
-  if (before.binary || after.binary) { target.append(element("p","Binary file: no text comparison.","muted"),link("Open in Azure DevOps ↗",azurePR(prId,"Files",{path}),true)); return {after:null,stats:null}; }
-  if (before.large || after.large) { target.append(element("p","File too large to compare here.","muted"),link("Open in Azure DevOps ↗",azurePR(prId,"Files",{path}),true)); return {after:null,stats:null}; }
+  if (before.binary || after.binary) { target.append(element("p","Binary file: no text comparison.","muted"),link("Open in "+providerNames[provider]+" ↗",azurePR(prId,"Files",{path}),true)); return {after:null,stats:null}; }
+  if (before.large || after.large) { target.append(element("p","File too large to compare here.","muted"),link("Open in "+providerNames[provider]+" ↗",azurePR(prId,"Files",{path}),true)); return {after:null,stats:null}; }
   return {after:after.text,stats:showComparison(target,before.text,after.text,prefs,hooks)};
 }
 // Blame for path at commit, built from its history: the REST API has no blame endpoint.
@@ -141,7 +143,7 @@ async function blameFile(target, path, commit) {
   }
   const owners = blameLines(versions);
   if (versions.length === 30 || versions.length < commits.length) target.append(element("p","Showing the last " + versions.length + " commits that changed this file; older lines are attributed to the oldest of them.","meta"));
-  target.append(renderBlame(versions[0].text,owners,commits,sha => repo + "/commit/" + sha));
+  target.append(renderBlame(versions[0].text,owners,commits,sha => commitLink + sha));
 }
 // ---------- Files ----------
 // Bitbucket-style: folder tree on the left; the selected file's diff on the right.
@@ -171,7 +173,7 @@ async function files(pr) {
   const changes = allChanges.filter(c => !c.item?.isFolder && c.item?.path).sort((a,b) => a.item.path.localeCompare(b.item.path));
   const prefs = {split:false,ignoreWhitespace:false,...readStore("diffPrefs",{}),collapse:true}; // always start collapsed; the checkbox expands for this visit only
   const reviewed = readStore("reviewed." + prId,{});
-  const fileVersion = change => change.item.objectId || change.item.originalObjectId || "deleted";
+  const fileVersion = change => external ? afterCommit : change.item.objectId || change.item.originalObjectId || "deleted";
   const reviewStatus = change => !reviewed[change.item.path] ? "" : reviewed[change.item.path] === fileVersion(change) ? "reviewed" : "changed";
 
   // Comparison range
@@ -227,7 +229,7 @@ async function files(pr) {
     blame.hidden = String(change.changeType).includes("delete") || imagePattern.test(path);
     const reviewLabel = element("label",null,"check"), reviewBox = element("input");
     reviewBox.type = "checkbox"; reviewLabel.append(reviewBox," Reviewed");
-    actions.append(comment,blame,copyButton(absolute(prPage(prId,"Files",{base,target,path})),"Copy link"),link("Azure ↗",azurePR(prId,"Files",{path}),true),reviewLabel);
+    actions.append(comment,blame,copyButton(absolute(prPage(prId,"Files",{base,target,path})),"Copy link"),link(providerNames[provider]+" ↗",azurePR(prId,"Files",{path}),true),reviewLabel);
     head.append(name,stats,flag,actions);
     const body = element("div",null,"cardbody"), blameBody = element("div",null,"cardbody");
     blameBody.hidden = true;
@@ -414,7 +416,7 @@ async function commits(pr) {
     if (rest.join("").trim()) row.append(element("p",rest.join("\n").trim(),"desc"));
     const tools = element("div",null,"prtools");
     const toggle = element("button","Show changes","small");
-    tools.append(copyButton(c.commitId,"Copy SHA"),toggle,link("Azure DevOps ↗",repo + "/commit/" + c.commitId,true));
+    tools.append(copyButton(c.commitId,"Copy SHA"),toggle,link(providerNames[provider]+" ↗",commitLink + c.commitId,true));
     const panel = element("div",null,"commitpanel"); panel.hidden = true;
     row.append(tools,panel);
     toggle.onclick = async () => {
@@ -538,15 +540,15 @@ async function checks(pr) {
   if (conflicts.error) root.append(element("p",conflicts.error.message,"muted"));
   else if (conflicts.length) {
     for (const c of conflicts) entry(root,c.conflictPath || c.sourcePath || "Conflict " + c.conflictId,(c.conflictType || "") + " · " + (c.resolutionStatus || "unresolved"));
-    const note = element("p","Resolve conflicts locally and push, or use the conflict editor in Azure DevOps. ","meta");
-    note.append(link("Open in Azure DevOps ↗",azurePR(prId),true));
+    const note = element("p","Resolve conflicts locally and push, or use the conflict editor on the repository host. ","meta");
+    note.append(link("Open in "+providerNames[provider]+" ↗",azurePR(prId),true));
     root.append(note);
   }
 }
 
 // ---------- Create ----------
 async function createPage() {
-  document.title = "Create PR · Azure Review Desk";
+  document.title = "Create PR · Review Desk";
   $("title").textContent = "Create pull request";
   $("pageHeading").textContent = "Proposed changes";
   const form = element("form");
@@ -580,6 +582,7 @@ async function createPage() {
   const labels = field(form,"Labels (comma separated)","input");
   const workItems = field(form,"Work items (comma separated IDs)","input");
   workItems.inputmode = "numeric";
+  if (external) workItems.parentElement.hidden = true;
   const submit = element("button","Create pull request","submit"); submit.type = "submit";
   const status = element("p",null,"meta"); status.setAttribute("role","status");
   form.append(submit,status); root.append(form);
@@ -603,7 +606,7 @@ async function createPage() {
         previewArea.append(warning);
       }
       if (!compare) {
-        previewArea.append(element("p","Azure DevOps cannot compare branches across repositories through this API. The changes appear in the Files tab once the PR exists.","meta"));
+        previewArea.append(element("p","Review Desk cannot compare branches across repositories through this API. The changes appear in the Files tab once the PR exists.","meta"));
         return duplicates;
       }
       previewArea.append(element("p",compare.ahead + " commits ahead, " + compare.behind + " behind " + branch(target.value) + " · " + compare.changes.length + " changed files","meta"));
@@ -668,7 +671,7 @@ async function loadPage() {
   copyTitle.id = "copyTitle";
   copyTitle.setAttribute("aria-live","polite");
   $("title").after(copyTitle);
-  document.title = "#" + prId + " · " + view + " · Azure Review Desk";
+  document.title = "#" + prId + " · " + view + " · Review Desk";
   $("byline").append(chip(pr),element("span",(pr.createdBy?.displayName || "Unknown") + " · " + displayDate(pr.creationDate),"meta"),
     prBranches(pr));
   if (pr.status === "active") $("byline").append(retargetForm(pr,true));

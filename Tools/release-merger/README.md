@@ -1,6 +1,8 @@
 # Release Merger
 
-Desktop app (Electron, macOS) that merges a list of branches into a release branch, pausing on conflicts so you can resolve them.
+Desktop app (Electron) that merges a list of branches into a release branch, pausing on conflicts so you can resolve them.
+
+On macOS and Windows, enter a release branch and select **Copy branch & open NitroHub Queue**. Release Merger copies the destination branch to the clipboard and opens the installed NitroHub Agent at `nitrohub://queue`. Paste the branch into your workflow input. This requires an agent build with Queue link support. Nothing is queued or run automatically.
 
 ## Run
 

@@ -34,7 +34,8 @@ const stage = staging.path;
 const files = [];
 function emit(file,content) {
   if (typeof content === "string") {
-    assert.doesNotMatch(content,/sourceMappingURL|sample-self|reviewDesk\.sample|resetSample|sample data|BEGIN .*PRIVATE KEY|\/Users\//i,file);
+    assert.doesNotMatch(content,/sourceMappingURL|sample-self|reviewDesk\.sample|resetSample|sample data|BEGIN .*PRIVATE KEY/i,file);
+    assert.doesNotMatch(content,/\/Users\//,file);
   }
   const path = join(stage,file);
   writeFileSync(path,content,{mode:0o644,flag:"wx"});
@@ -48,9 +49,9 @@ for (const page of ["index","pr","branches","release","settings"]) {
   let html = read(page + ".html");
   const deferred = /<script defer src="([a-z]+\.js)"><\/script>/g;
   const scripts = Array.from(html.matchAll(deferred),match=>match[1]);
-  assert.deepEqual(scripts.slice(0,2),["common.js","data.js"]);
+  assert.deepEqual(scripts.slice(0,3),["common.js","data.js","providers.js"]);
   assert.ok(scripts.length > 2);
-  const body = scripts.slice(2).filter(file => file !== "diff.js").map(read).join("\n;\n");
+  const body = scripts.slice(3).filter(file => file !== "diff.js").map(read).join("\n;\n");
   entries.push('case "/' + page + '.html": (()=>{\n' + body + '\n})();break;');
   html = html.replace(deferred,"").replace("</head>",'<script defer src="app.js"></script></head>')
     .replace('<link rel="stylesheet" href="desk.css">',"")
@@ -61,12 +62,12 @@ const mode = 'const live = location.protocol === "chrome-extension:";';
 const common = read("common.js");
 assert.ok(common.includes(mode),"Check the production mode switch in common.js");
 // Refuse to contact Azure if someone opens the extracted HTML as a local file.
-const installMessage = `Install Azure Review Desk as a ${browserName} extension to open this page.`;
+const installMessage = `Install Review Desk as a ${browserName} extension to open this page.`;
 const app = [
   '"use strict";',
   `if (location.protocol !== ${JSON.stringify(extensionProtocol)}) {document.body.textContent=${JSON.stringify(installMessage)};return;}`,
   common.replace(mode,"const live = true;"),
-  read("data.js"),
+  read("data.js"),read("providers.js"),
   read("diff.js"),
   "switch (location.pathname) {",...entries,"}"
 ].join("\n");
@@ -91,13 +92,18 @@ manifest.action.default_icon = manifest.icons;
 emit("manifest.json",JSON.stringify(manifest,null,2) + "\n");
 
 // Zip only the explicit output files. Never include the workspace or a previous build.
-const archive = execFileSync("zip",["-X","-q","-9","-",...files.sort()],{
+const archive = process.platform === "win32" ? execFileSync("tar.exe",["--format","zip","-cf","-",...files.sort()],{cwd:stage}) : execFileSync("zip",["-X","-q","-9","-",...files.sort()],{
   cwd:stage,env:{PATH:process.env.PATH,TZ:"UTC"}
 });
-const filename = "Azure-Review-Desk-" + manifest.version + (firefox ? "-Firefox" : "") + ".zip";
+const filename = "Review-Desk-" + manifest.version + (firefox ? "-Firefox" : "") + ".zip";
 const dest = join(output,"private-distribution");
 mkdirSync(dest,{recursive:true});
 writeFileSync(join(dest,filename),archive);
 const hash = createHash("sha256").update(archive).digest("hex");
 writeFileSync(join(dest,filename + ".sha256"),hash + "  " + filename + "\n");
+if (process.argv.includes("--catalog")) {
+  const catalog = join(output,"../downloads");
+  mkdirSync(catalog,{recursive:true});
+  writeFileSync(join(catalog,filename),archive);
+}
 console.log(join(dest,filename),archive.length,"bytes",hash);

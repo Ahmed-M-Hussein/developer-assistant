@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "Azure Review Desk",
-  "version": "1.11.0",
-  "description": "Search, review, and complete pull requests in any Azure DevOps repository.",
+  "name": "Review Desk",
+  "version": "2.1.0",
+  "description": "Search, review, and complete pull requests on Azure DevOps, GitHub, GitLab and Bitbucket.",
+  "permissions": ["storage"],
   "optional_host_permissions": ["https://*/*", "http://*/*"],
-  "action": { "default_title": "Open Azure Review Desk" },
+  "action": { "default_title": "Open Review Desk" },
   "background": { "service_worker": "open.js" }
 }
