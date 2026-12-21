@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #15131b; --panel: #201d28; --raised: #2b2635; --line: #352f41; --text: #f3eef9; --muted: #bcb2ca; --soft: #a89db8;
+  --accent: #c3afff; --accent-soft: #302447; --up: #8ddcc0; --down: #ffadb6; --warn: #ffd090;
+  --simple: #6cc3a8; --medium: #e6b454; --complex: #e0707a; --prev: #6d6380;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; --mono: ui-monospace, 'SF Mono', Menlo, monospace;
+}
+@media (prefers-color-scheme: light) {
+  :root { --bg: #f8f6fb; --panel: #fff; --raised: #eee8f5; --line: #ded6e8; --text: #241a34; --muted: #5d506e; --soft: #655776;
+    --accent: #5b32a5; --accent-soft: #eae0fa; --up: #1f6b52; --down: #a3364a; --warn: #8a4a12; --prev: #c3b8d2; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+main { max-width: 1280px; margin: 0 auto; padding: 28px 28px 60px; display: grid; gap: 28px; }
+h1 { margin: 0; font-size: 28px; letter-spacing: -.02em; }
+h2 { margin: 0 0 4px; font-size: 19px; letter-spacing: -.01em; }
+h3 { margin: 0; font-size: 14px; }
+p { margin: 0; }
+.sub, .note { color: var(--muted); }
+.note { font-size: 12px; }
+.num { font-variant-numeric: tabular-nums; }
+section { display: grid; gap: 14px; }
+.head { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; justify-content: space-between; }
+.grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+.kpi b { display: block; font-size: 26px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.kpi span { color: var(--muted); font-size: 12px; }
+.delta { font-size: 12px; font-weight: 600; margin-top: 4px; }
+.delta.up { color: var(--up); } .delta.down { color: var(--down); } .delta.flat { color: var(--soft); }
+.quality .card { display: grid; gap: 6px; align-content: start; }
+.quality b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.quality ul { margin: 4px 0 0; padding-left: 18px; font-size: 12px; color: var(--muted); max-height: 9.5em; overflow: auto; }
+.how { font-size: 11px; color: var(--soft); border-top: 1px dashed var(--line); padding-top: 6px; margin-top: 2px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { padding: 7px 8px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; font-variant-numeric: tabular-nums; }
+th:first-child, td:first-child, th.l, td.l { text-align: left; }
+th { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--panel); }
+th[data-k] { cursor: pointer; user-select: none; }
+th[data-k]:hover { color: var(--text); }
+th.sorted::after { content: ' ▾'; }
+th.sorted.asc::after { content: ' ▴'; }
+tbody tr:hover { background: var(--raised); }
+.table-wrap { overflow: auto; max-height: 560px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.mix { display: inline-flex; width: 90px; height: 8px; border-radius: 4px; overflow: hidden; background: var(--raised); vertical-align: middle; }
+.mix i { display: block; height: 100%; }
+.tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.tag.warn { background: color-mix(in srgb, var(--warn), transparent 82%); color: var(--warn); }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+select, input[type=search] { font: 13px var(--font); color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+button { font: 600 12px var(--font); color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+.chart { width: 100%; height: auto; display: block; }
+.chart text { fill: var(--muted); font: 11px var(--mono); }
+.chart .grid line { stroke: var(--line); }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.cmp { display: grid; gap: 10px; }
+.cmp-row { display: grid; grid-template-columns: 170px repeat(var(--n), minmax(0, 1fr)); gap: 10px; align-items: center; font-size: 13px; }
+.cmp-row > span:first-child { color: var(--muted); }
+.bar { position: relative; height: 22px; border-radius: 6px; background: var(--raised); overflow: hidden; }
+.bar i { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--accent), transparent 70%); border-right: 2px solid var(--accent); }
+.bar em { position: relative; font-style: normal; padding: 0 8px; line-height: 22px; font-variant-numeric: tabular-nums; }
+.cmp-head { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.empty { color: var(--muted); font-size: 13px; }
+.cols { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+input[type=checkbox] { accent-color: var(--accent); }
+.heat { display: block; width: 100%; max-width: 760px; height: auto; }
+.heat text { fill: var(--muted); font: 10px var(--mono); }
+.heat-list { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(520px, 1fr)); }
+.heat-row { display: grid; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; break-inside: avoid; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+.tabs button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 10px 14px; font-size: 13px; color: var(--muted); margin-bottom: -1px; }
+.tabs button:hover { color: var(--text); }
+.tabs button[aria-selected=true] { color: var(--accent); border-bottom-color: var(--accent); }
+.panel { display: none; gap: 28px; }
+.panel.on { display: grid; }
+.filters { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px; align-items: end; padding: 12px 14px; background: color-mix(in srgb, var(--panel), transparent 6%); backdrop-filter: blur(8px); border: 1px solid var(--line); border-radius: 12px; }
+.field { display: grid; gap: 3px; font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.field select, .field input { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.filter-note { margin-top: -18px; }
+.filter-note:empty { display: none; }
+.cols-2 { display: grid; gap: 12px; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); }
+.mini { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; align-items: end; height: 140px; margin-top: 8px; }
+.mini div { display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; height: 100%; text-align: center; font-size: 10px; color: var(--muted); }
+.mini i { display: block; background: var(--accent); border-radius: 3px 3px 0 0; min-height: 1px; }
+.dot::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--c); }
+.dot.simple { --c: var(--simple); } .dot.medium { --c: var(--medium); } .dot.complex { --c: var(--complex); }
+td code { font: 12px var(--mono); color: var(--muted); }
+@media (max-width: 900px) { .cols-2 { grid-template-columns: 1fr; } }
+@media print {
+  :root { color-scheme: light; --bg: #fff; --panel: #fff; --raised: #f1edf6; --line: #ddd6e6; --text: #1d1528; --muted: #554a64; --soft: #6b6079; --accent: #5b32a5; --accent-soft: #eae0fa; --up: #1f6b52; --down: #a3364a; --warn: #8a4a12; --prev: #c3b8d2; }
+  body { font-size: 11px; }
+  main { padding: 0; gap: 18px; max-width: none; }
+  .no-print, input[type=checkbox], .filters, .tabs { display: none !important; }
+  .panel { display: grid !important; }
+  .filter-note { margin-top: 0; }
+  .table-wrap { max-height: none; overflow: visible; }
+  .card, tr { break-inside: avoid; }
+  h2, .head { break-after: avoid; }
+  th { position: static; }
+  .quality ul { max-height: none; }
+}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>{{METRICS}}</script>
+<script>
+const DATA = {{DATA}};
+const M = window.Metrics;
+const GIT = DATA.mode === 'git';
+const UNIT = GIT ? 'month' : 'release', UNITS = GIT ? 'months' : 'releases';
+const fmt = new Intl.NumberFormat('en-US');
+const pct = (x) => (x == null ? '—' : (x * 100).toFixed(x < 0.1 && x > 0 ? 1 : 0) + '%');
+const n = (x) => (x == null ? '—' : fmt.format(Math.round(x)));
+const short = (x) => (x >= 1e6 ? (x / 1e6).toFixed(1) + 'M' : x >= 1e4 ? Math.round(x / 1e3) + 'K' : fmt.format(Math.round(x)));
+const label = (p) => (GIT ? new Date(p + '-01T00:00:00Z').toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }) : p);
+const fdate = (d) => (d ? new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '—');
+const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k === 'html') e.innerHTML = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v); } e.append(...kids.flat().filter((x) => x != null && x !== false)); return e; };
+const NS = 'http://www.w3.org/2000/svg';
+const DAY_MS = 864e5;
+const svg = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.append(e); return e; };
+const app = document.getElementById('app');
+const P = DATA.prevYear;
+
+// Change between the comparison and this year. `good` says which direction is better (1 up, -1 down, 0 neutral).
+function delta(cur, prev, { rate = false, good = 1 } = {}) {
+  if (prev == null || cur == null) return null;
+  const d = rate ? cur - prev : prev ? (cur - prev) / prev : null;
+  if (d == null) return null;
+  const txt = rate ? `${d >= 0 ? '+' : '−'}${Math.abs(d * 100).toFixed(1)} pts` : `${d >= 0 ? '+' : '−'}${Math.abs(d * 100).toFixed(0)}%`;
+  const cls = Math.abs(d) < 0.005 || !good ? 'flat' : (d > 0) === (good > 0) ? 'up' : 'down';
+  return el('div', { class: 'delta ' + cls }, `${txt} vs ${P}`);
+}
+
+// ---- Filters. They apply to every tab and, where it makes sense, to the comparison year too.
+const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2000, i, 1)).toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }));
+const F = { from: 1, to: 12, period: '', dev: '', repo: '', size: '', type: '', late: '', q: '' };
+const repoParts = (r) => String(r.repo || '').split('+').filter(Boolean);
+function keep(r, isPrev) {
+  const m = +r.merged.slice(5, 7);
+  if (m < F.from || m > F.to) return false;
+  if (F.period && !isPrev && r.release !== F.period) return false;
+  if (F.dev && r.developer !== F.dev && r.merger !== F.dev) return false;
+  if (F.repo && !repoParts(r).includes(F.repo)) return false;
+  if (F.size && r.complexity !== F.size) return false;
+  if (F.type === 'fix' && !r.fix) return false;
+  if (F.type === 'other' && r.fix) return false;
+  if (F.late === 'late' && !r.late) return false;
+  if (F.late === 'ontime' && r.late) return false;
+  if (F.q && !`${r.ticket} ${r.branch}`.toLowerCase().includes(F.q)) return false;
+  return true;
+}
+// Commits and lines are only known per developer for the whole year, so they follow the developer filter only.
+function view(src, isPrev) {
+  if (!src) return null;
+  const inMonths = (d) => { const m = +String(d).slice(5, 7); return m >= F.from && m <= F.to; };
+  return { ...src, rows: src.rows.filter((r) => keep(r, isPrev)), devstats: F.dev ? src.devstats.filter((s) => s.developer === F.dev) : src.devstats,
+    reverts: (src.reverts || []).filter((r) => inMonths(r.date)) };
+}
+const filtered = () => F.from !== 1 || F.to !== 12 || Object.entries(F).some(([k, v]) => k !== 'from' && k !== 'to' && v);
+
+// ---- Header and filter bar
+const field = (label, input) => el('label', { class: 'field' }, el('span', {}, label), input);
+const opt = (v, t, cur) => el('option', { value: v, ...(String(v) === String(cur) ? { selected: '' } : {}) }, t);
+const devNames = [...new Set(DATA.cur.rows.flatMap((r) => [r.developer, r.merger]))].filter(Boolean).sort((a, b) => a.localeCompare(b));
+const repoNames = [...new Set(DATA.cur.rows.flatMap(repoParts))].sort();
+const controls = {};
+function sel(key, label, options) {
+  const e = el('select', { 'aria-label': label, onchange: (ev) => { F[key] = key === 'from' || key === 'to' ? +ev.target.value : ev.target.value; refresh(); } }, options.map(([v, t]) => opt(v, t, F[key])));
+  controls[key] = e;
+  return field(label, e);
+}
+const qInput = el('input', { type: 'search', placeholder: 'AD-12345 or branch', 'aria-label': 'Ticket or branch', oninput: (e) => { F.q = e.target.value.trim().toLowerCase(); refresh(); } });
+const filterNote = el('p', { class: 'note filter-note' });
+const reset = el('button', { onclick: () => { Object.assign(F, { from: 1, to: 12, period: '', dev: '', repo: '', size: '', type: '', late: '', q: '' }); for (const [k, e] of Object.entries(controls)) e.value = F[k]; qInput.value = ''; refresh(); } }, 'Reset filters');
+app.append(el('header', { class: 'head' },
+  el('div', {}, el('h1', {}, DATA.title), el('p', { class: 'sub' }, `${GIT ? 'Everything that landed on the main branch' : 'Releases'} · ${DATA.repos.join(', ')} · built ${fdate(DATA.built)}${P ? ` · compared with ${P}` : ''}`)),
+  el('div', { class: 'controls no-print' }, el('button', { onclick: () => print() }, 'Print'))));
+app.append(el('div', { class: 'filters' },
+  sel('from', 'From', MONTHS.map((m, i) => [i + 1, m])), sel('to', 'To', MONTHS.map((m, i) => [i + 1, m])),
+  !GIT && sel('period', 'Release', [['', 'All releases'], ...DATA.cur.releases.filter((r) => DATA.cur.rows.some((x) => x.release === r.name)).map((r) => [r.name, r.name + (r.inProgress ? ' (in progress)' : '')])]),
+  sel('dev', 'Wrote or merged', [['', 'Everyone'], ...devNames.map((d) => [d, d])]),
+  repoNames.length > 1 && sel('repo', 'Repository', [['', 'All'], ...repoNames.map((r) => [r, r])]),
+  sel('size', 'Size', [['', 'Any'], ['simple', 'Simple'], ['medium', 'Medium'], ['complex', 'Complex']]),
+  sel('type', 'Type', [['', 'Any'], ['fix', 'Bug fixes'], ['other', 'Not fixes']]),
+  !GIT && sel('late', 'Timing', [['', 'Any'], ['late', 'Late additions'], ['ontime', 'On time']]),
+  field('Ticket or branch', qInput), el('div', { class: 'field' }, el('span', {}, '\u00a0'), reset)), filterNote);
+
+// ---- Tabs. Every panel is built on each filter change; only the selected one shows (print shows all).
+const TABS = [['overview', 'Overview'], ['developers', 'Developers'], ['tickets', 'Tickets'], ['activity', 'Activity'], ['quality', 'Quality'], !GIT && ['delivery', 'Delivery'], ['periods', GIT ? 'Months' : 'Releases']].filter(Boolean);
+let tab = (location.hash.slice(1) && TABS.some(([k]) => k === location.hash.slice(1))) ? location.hash.slice(1) : 'overview';
+const tabBar = el('nav', { class: 'tabs no-print', role: 'tablist' }, TABS.map(([k, l]) => el('button', { role: 'tab', 'data-tab': k, onclick: () => { tab = k; history.replaceState(null, '', '#' + k); showTab(); } }, l)));
+const panels = Object.fromEntries(TABS.map(([k, l]) => [k, el('div', { class: 'panel', role: 'tabpanel', 'aria-label': l })]));
+app.append(tabBar, ...Object.values(panels));
+app.append(el('footer', { class: 'note' }, `Counted from git history only. Simple, medium and complex use the limits in Settings. Lock files and other skipped files are left out of sizes. ${GIT ? 'Changes are grouped by the month they landed on the main branch.' : 'A release is a release pull request merged into the main branch.'}`));
+function showTab() {
+  tabBar.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+  for (const [k, p] of Object.entries(panels)) p.classList.toggle('on', k === tab);
+}
+
+// Sortable table. cols: { k, h, v(row) → shown, s(row) → sort value (default row[k]), l: left aligned }.
+function sortable(cols, list, key, { lead, limit = 600, desc = true } = {}) {
+  let k = key, asc = !desc;
+  const tbody = el('tbody'), more = el('p', { class: 'note' });
+  const thead = el('thead', {}, el('tr', {}, lead ? el('th', { class: 'no-print' }) : null, cols.map((c) => el('th', { ...(c.s === false ? {} : { 'data-k': c.k }), class: c.l ? 'l' : '' }, c.h))));
+  thead.addEventListener('click', (e) => { const nk = e.target.dataset.k; if (!nk) return; asc = k === nk ? !asc : !!cols.find((c) => c.k === nk).l; k = nk; draw(); });
+  function draw() {
+    const c = cols.find((x) => x.k === k), get = (c && typeof c.s === 'function') ? c.s : (d) => d[k];
+    const rows = [...list].sort((a, b) => { const x = get(a), y = get(b); const r = typeof x === 'string' ? x.localeCompare(y) : (x ?? -Infinity) - (y ?? -Infinity); return asc ? r : -r; });
+    thead.querySelectorAll('th[data-k]').forEach((th) => { th.classList.toggle('sorted', th.dataset.k === k); th.classList.toggle('asc', th.dataset.k === k && asc); });
+    tbody.replaceChildren(...rows.slice(0, limit).map((d) => el('tr', {}, lead ? el('td', { class: 'no-print' }, lead(d)) : null, cols.map((c) => el('td', { class: c.l ? 'l' : '' }, c.v ? c.v(d) : d[c.k])))));
+    more.textContent = rows.length > limit ? `Showing the first ${limit} of ${n(rows.length)}. Narrow the filters to see the rest.` : '';
+  }
+  draw();
+  return [el('div', { class: 'table-wrap' }, el('table', {}, thead, tbody)), more];
+}
+const section = (title, sub, ...kids) => el('section', {}, el('div', {}, el('h2', {}, title), sub ? el('p', { class: 'sub' }, sub) : null), ...kids);
+const mixBar = (d, total) => el('span', { class: 'mix', title: `${d.simple} simple · ${d.medium} medium · ${d.complex} complex` }, ['simple', 'medium', 'complex'].map((k) => el('i', { style: `width:${(d[k] / (total || 1)) * 100}%;background:var(--${k})` })));
+const empty = (t) => el('p', { class: 'empty card' }, t);
+
+let D, T, TP, CUR;
+const picked = new Set();
+function refresh() {
+  CUR = view(DATA.cur, false);
+  // A single release has no match in the comparison year, so it is compared with nothing.
+  const PREV = F.period ? null : view(DATA.prev, true);
+  D = M.dashboard(CUR, PREV);
+  T = D.now.totals; TP = D.prev && D.prev.totals;
+  const bits = [];
+  if (F.from !== 1 || F.to !== 12) bits.push(`${MONTHS[F.from - 1]}–${MONTHS[F.to - 1]}`);
+  for (const k of ['period', 'dev', 'repo', 'size', 'type', 'late']) if (F[k]) bits.push(controls[k].selectedOptions[0].textContent);
+  if (F.q) bits.push(`“${F.q}”`);
+  filterNote.textContent = filtered() ? `Filtered: ${bits.join(' · ')} — ${n(T.changes)} of ${n(DATA.cur.rows.length)} changes. ${F.dev ? '' : 'Commits and lines cover the whole year and follow the developer filter only. '}${F.period ? 'A single release is not compared with another year.' : P ? `${P} is filtered the same way.` : ''}` : '';
+  panels.overview.replaceChildren(...overview());
+  panels.developers.replaceChildren(...developersTab());
+  panels.tickets.replaceChildren(...ticketsTab());
+  panels.activity.replaceChildren(...activityTab());
+  panels.quality.replaceChildren(...qualityTab());
+  if (panels.delivery) panels.delivery.replaceChildren(...deliveryTab());
+  panels.periods.replaceChildren(...periodsTab());
+  showTab();
+}
+
+// ---- Overview: headline, year comparison, changes per release or month.
+function overview() {
+  const out = [];
+  const kpis = [
+    [UNITS, T.periods, TP && TP.periods, {}, n], ['changes', T.changes, TP && TP.changes, {}, n], ['developers', T.developers, TP && TP.developers, { good: 0 }, n],
+    ['commits', T.commits, TP && TP.commits, {}, n], ['lines added', T.added, TP && TP.added, { good: 0 }, short], ['lines deleted', T.deleted, TP && TP.deleted, { good: 0 }, short],
+    ['bug-fix share', T.fixShare, TP && TP.fixShare, { rate: true, good: -1 }, pct], ['complex share', T.complexShare, TP && TP.complexShare, { rate: true, good: -1 }, pct],
+  ];
+  out.push(el('section', {}, el('div', { class: 'grid' }, kpis.map(([l, v, pv, o, f]) => el('div', { class: 'card kpi' }, el('b', {}, f(v)), el('span', {}, l), TP ? delta(v, pv, o) : null)))));
+  if (!T.changes) return [...out, empty('No changes match the filters.')];
+
+  const rows = [
+    ['Changes', (t) => t.changes, n], [UNITS[0].toUpperCase() + UNITS.slice(1), (t) => t.periods, n], ['Changes per ' + UNIT, (t) => t.changes / (t.periods || 1), (x) => x.toFixed(1)],
+    ['Developers', (t) => t.developers, n], ['Commits', (t) => t.commits, n], ['Lines added', (t) => t.added, n], ['Lines deleted', (t) => t.deleted, n],
+    ['Average change size (lines)', (t) => t.avgLines, n], ['Simple', (t) => t.simple, n], ['Medium', (t) => t.medium, n], ['Complex', (t) => t.complex, n],
+    ['Bug-fix share', (t) => t.fixShare, pct], ['Churn (deleted ÷ added)', (t) => t.churn, pct],
+  ];
+  const sec = section('Year comparison', D.prev ? `${DATA.year} against ${P}, counted the same way.` : F.period ? `${F.period} on its own.` : `No ${P || DATA.year - 1} data to compare with, so the first half of ${DATA.year} is compared with the second.`);
+  if (D.prev) {
+    const extra = !GIT ? [['Median lead time (days)', D.now.delivery.leadMedian, D.prev.delivery.leadMedian], ['Median days between releases', D.now.delivery.cadenceMedian, D.prev.delivery.cadenceMedian]] : [];
+    sec.append(el('div', { class: 'cols' },
+      el('div', { class: 'table-wrap' }, el('table', {},
+        el('thead', {}, el('tr', {}, el('th', {}, 'Metric'), el('th', {}, String(P)), el('th', {}, String(DATA.year)), el('th', {}, 'Change'))),
+        el('tbody', {}, rows.map(([l, f, fm]) => { const a = f(TP), b = f(T), rate = fm === pct; const d = rate ? b - a : a ? (b - a) / a : null;
+          return el('tr', {}, el('td', {}, l), el('td', {}, fm(a)), el('td', {}, fm(b)), el('td', {}, d == null ? '—' : `${d >= 0 ? '+' : '−'}${Math.abs(d * 100).toFixed(rate ? 1 : 0)}${rate ? ' pts' : '%'}`)); }),
+        extra.map(([l, b, a]) => el('tr', {}, el('td', {}, l), el('td', {}, a == null ? '—' : a.toFixed(1)), el('td', {}, b == null ? '—' : b.toFixed(1)), el('td', {}, a != null && b != null ? `${b >= a ? '+' : '−'}${Math.abs(b - a).toFixed(1)}` : '—')))))),
+      monthChart()));
+  } else if (D.halves && !F.period) {
+    const h = D.halves;
+    const rs = [['Changes', h.first.changes, h.second.changes, n], ['Developers', h.first.developers, h.second.developers, n], ['Average change size (lines)', h.first.avgLines, h.second.avgLines, n], ['Bug-fix share', h.first.fixShare, h.second.fixShare, pct], ['Complex share', h.first.complexShare, h.second.complexShare, pct]];
+    sec.append(el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Metric'), el('th', {}, 'Jan–Jun'), el('th', {}, 'Jul–Dec'))),
+      el('tbody', {}, rs.map(([l, a, b, f]) => el('tr', {}, el('td', {}, l), el('td', {}, f(a)), el('td', {}, f(b))))))));
+  }
+  out.push(sec);
+  out.push(trendChart());
+  return out;
+}
+// Changes per month, both years.
+function monthChart() {
+  const months = (rows) => { const c = Array(12).fill(0); for (const r of rows) c[+r.merged.slice(5, 7) - 1]++; return c; };
+  const a = months(view(DATA.prev, true).rows), b = months(CUR.rows), max = Math.max(...a, ...b, 1);
+  const W = 640, H = 260, m = { l: 34, r: 8, t: 10, b: 24 }, cw = (W - m.l - m.r) / 12, bw = cw * 0.34;
+  const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': `Changes per month, ${P} and ${DATA.year}` });
+  const y = (v) => H - m.b - (v / max) * (H - m.t - m.b);
+  const g = svg('g', { class: 'grid' }, s);
+  for (const v of [0, Math.round(max / 2), max]) { svg('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, g); svg('text', { x: m.l - 6, y: y(v) + 4, 'text-anchor': 'end' }, s).textContent = v; }
+  for (let i = 0; i < 12; i++) {
+    const x = m.l + i * cw + cw / 2;
+    svg('rect', { x: x - bw - 1, y: y(a[i]), width: bw, height: y(0) - y(a[i]), fill: 'var(--prev)', rx: 2 }, s).append(Object.assign(document.createElementNS(NS, 'title'), { textContent: `${MONTHS[i]} ${P}: ${a[i]}` }));
+    svg('rect', { x: x + 1, y: y(b[i]), width: bw, height: y(0) - y(b[i]), fill: 'var(--accent)', rx: 2 }, s).append(Object.assign(document.createElementNS(NS, 'title'), { textContent: `${MONTHS[i]} ${DATA.year}: ${b[i]}` }));
+    svg('text', { x, y: H - 6, 'text-anchor': 'middle' }, s).textContent = MONTHS[i];
+  }
+  return el('div', { class: 'card' }, el('h3', {}, 'Changes per month'), el('div', { class: 'legend' }, el('span', {}, el('i', { style: 'background:var(--prev)' }), String(P)), el('span', {}, el('i', { style: 'background:var(--accent)' }), String(DATA.year))), s);
+}
+function trendChart() {
+  const pers = D.now.periods, max = Math.max(...pers.map((p) => p.changes), 1);
+  const W = 1000, H = 240, m = { l: 34, r: 8, t: 14, b: 40 }, cw = (W - m.l - m.r) / Math.max(pers.length, 1), bw = Math.min(26, cw * 0.7);
+  const y = (v) => H - m.b - (v / max) * (H - m.t - m.b);
+  const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': `Changes per ${UNIT} in ${DATA.year}` });
+  const g = svg('g', { class: 'grid' }, s);
+  for (const v of [0, Math.round(max / 2), max]) { svg('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, g); svg('text', { x: m.l - 6, y: y(v) + 4, 'text-anchor': 'end' }, s).textContent = v; }
+  pers.forEach((p, i) => {
+    const x = m.l + i * cw + cw / 2;
+    let base = 0;
+    for (const k of ['simple', 'medium', 'complex']) {
+      if (!p[k]) continue;
+      const r = svg('rect', { x: x - bw / 2, y: y(base + p[k]), width: bw, height: y(base) - y(base + p[k]), fill: `var(--${k})`, opacity: p.inProgress ? 0.45 : 1 }, s);
+      r.append(Object.assign(document.createElementNS(NS, 'title'), { textContent: `${label(p.name)}: ${p.changes} changes (${p.simple} simple, ${p.medium} medium, ${p.complex} complex)${p.inProgress ? ' · in progress' : ''}` }));
+      base += p[k];
+    }
+    if (pers.length <= 16 || i % 2 === 0) svg('text', { x, y: H - m.b + 14, 'text-anchor': GIT ? 'middle' : 'end', transform: GIT ? '' : `rotate(-35 ${x} ${H - m.b + 14})` }, s).textContent = GIT ? label(p.name) : p.name.slice(5);
+  });
+  return section(`Changes per ${UNIT}`, `Bar height is the number of changes, split by size.${D.now.delivery.inProgress.length ? ' The faded bar is a release that is not merged yet.' : ''}`,
+    el('div', { class: 'card' }, el('div', { class: 'legend' }, ['simple', 'medium', 'complex'].map((k) => el('span', {}, el('i', { style: `background:var(--${k})` }), k))), s));
+}
+
+// ---- Developers: table, change against the comparison year, side-by-side comparison.
+function developersTab() {
+  const prevDevs = D.prev ? new Map(D.prev.developers.map((d) => [d.developer, d])) : null;
+  const list = D.now.developers.map((d) => ({ ...d, prevChanges: prevDevs ? d.changes - ((prevDevs.get(d.developer) || {}).changes || 0) : null }));
+  if (!list.length) return [empty('No developers match the filters.')];
+  const cols = [
+    { k: 'developer', h: 'Developer', l: true }, { k: 'changes', h: 'Changes', v: (d) => n(d.changes) },
+    prevDevs && { k: 'prevChanges', h: `vs ${P}`, v: (d) => (prevDevs.has(d.developer) ? `${d.prevChanges >= 0 ? '+' : '−'}${Math.abs(d.prevChanges)}` : 'new') },
+    { k: 'mix', h: 'Mix', s: false, v: (d) => mixBar(d, d.changes) }, { k: 'complex', h: 'Complex', v: (d) => n(d.complex) },
+    { k: 'avgLines', h: 'Avg size', v: (d) => n(d.avgLines) }, { k: 'periods', h: GIT ? 'Months' : 'Releases', v: (d) => n(d.periods) },
+    { k: 'fixShare', h: 'Fix share', v: (d) => pct(d.fixShare) }, !GIT && { k: 'late', h: 'Late', v: (d) => n(d.late) },
+    { k: 'merged', h: 'Merged', v: (d) => n(d.merged) }, { k: 'selfMerged', h: 'Own merged', v: (d) => n(d.selfMerged) },
+    { k: 'commits', h: 'Commits', v: (d) => n(d.commits) }, { k: 'added', h: 'Added', v: (d) => short(d.added) }, { k: 'deleted', h: 'Deleted', v: (d) => short(d.deleted) }, { k: 'churn', h: 'Churn', v: (d) => pct(d.churn) },
+  ].filter(Boolean);
+  const cmpBox = el('div', { class: 'card cmp' });
+  const drawCmp = () => {
+    const ds = [...picked].map((p) => list.find((d) => d.developer === p)).filter(Boolean).slice(0, 5);
+    if (ds.length < 2) { cmpBox.replaceChildren(el('h3', {}, 'Compare developers'), el('p', { class: 'empty' }, 'Tick two to five developers in the table to compare them side by side.')); return; }
+    const rows = [['Changes', 'changes', n], ['Simple', 'simple', n], ['Medium', 'medium', n], ['Complex', 'complex', n], ['Average size (lines)', 'avgLines', n], [GIT ? 'Months active' : 'Releases active', 'periods', n],
+      ['Bug-fix share', 'fixShare', pct], ['Merged', 'merged', n], ['Commits', 'commits', n], ['Lines added', 'added', short], ['Lines deleted', 'deleted', short]];
+    if (prevDevs) rows.push([`Changes in ${P}`, (d) => (prevDevs.get(d.developer) || {}).changes || 0, n]);
+    cmpBox.style.setProperty('--n', ds.length);
+    cmpBox.replaceChildren(el('div', { class: 'head' }, el('h3', {}, 'Compare developers'), el('button', { class: 'no-print', onclick: () => { picked.clear(); refresh(); } }, 'Clear')),
+      el('div', { class: 'cmp-row' }, el('span', {}, ''), ds.map((d) => el('span', { class: 'cmp-head', title: d.developer }, d.developer))),
+      ...rows.map(([l, k, f]) => { const get = typeof k === 'function' ? k : (d) => d[k]; const max = Math.max(...ds.map(get), 1e-9);
+        return el('div', { class: 'cmp-row' }, el('span', {}, l), ds.map((d) => el('div', { class: 'bar' }, el('i', { style: `width:${(get(d) / max) * 100}%` }), el('em', {}, f(get(d)))))); }));
+  };
+  const box = (d) => el('input', { type: 'checkbox', 'aria-label': `Compare ${d.developer}`, ...(picked.has(d.developer) ? { checked: '' } : {}), onchange: (e) => { e.target.checked ? picked.add(d.developer) : picked.delete(d.developer); drawCmp(); } });
+  const mergeOnly = list.filter((d) => !d.changes && !d.commits).length;
+  drawCmp();
+  return [section('Developers', 'A change is credited to whoever wrote most of its commits. Select a column to sort.', ...sortable(cols, list, 'changes', { lead: box }),
+    el('p', { class: 'note' }, `${list.length} people${mergeOnly ? `, ${mergeOnly} of them only merged other people's changes` : ''}. Merged: changes they merged into a release or main branch. Own merged: their own changes they merged themselves.`)), cmpBox];
+}
+
+// ---- Tickets: every AD ticket, wherever and whenever it shipped.
+let ticketKind = 'jira';
+function ticketsTab() {
+  const all = M.tickets(CUR.rows), sum = M.ticketSummary(CUR.rows);
+  if (!all.length) return [empty('No tickets match the filters.')];
+  const prevSum = D.prev ? M.ticketSummary(view(DATA.prev, true).rows) : null;
+  const k = (b, l, note, pv, o = {}) => el('div', { class: 'card kpi' }, el('b', {}, b), el('span', {}, l), note ? el('p', { class: 'note' }, note) : null, prevSum && pv != null ? delta(o.v != null ? o.v : null, pv, o) : null);
+  const kpis = el('div', { class: 'grid' },
+    k(n(sum.tickets), 'AD tickets', null, prevSum && prevSum.tickets, { v: sum.tickets }),
+    k(pct(sum.coverage), 'changes with a ticket', `${n(sum.untracked)} branches have no AD ticket in their name.`, prevSum && prevSum.coverage, { v: sum.coverage, rate: true }),
+    k(n(sum.multiPeriod), `shipped in more than one ${UNIT}`, null, prevSum && prevSum.multiPeriod, { v: sum.multiPeriod, good: -1 }),
+    k(n(sum.multiDev), 'worked on by more than one developer'),
+    repoNames.length > 1 && k(n(sum.multiRepo), 'touched more than one repository'),
+    k(n(sum.fixes), 'bug-fix tickets', null, prevSum && prevSum.fixes, { v: sum.fixes, good: -1 }),
+    !GIT && k(n(sum.late), 'tickets with a late addition'),
+    k(n(sum.medianLines), 'median lines per ticket', `Median ${n(sum.medianCommits)} commits.`));
+  // Tickets first shipped per month.
+  const per = Array(12).fill(0);
+  for (const t of all) if (t.jira) per[+t.first.slice(5, 7) - 1]++;
+  const max = Math.max(...per, 1);
+  const chart = el('div', { class: 'card' }, el('h3', {}, 'New tickets per month'), el('p', { class: 'note' }, 'By the month a ticket first shipped.'),
+    el('div', { class: 'mini' }, per.map((c, i) => el('div', { title: `${MONTHS[i]}: ${c}` }, el('i', { style: `height:${Math.round((c / max) * 120)}px` }), el('span', {}, MONTHS[i][0])))));
+  const shown = all.filter((t) => (ticketKind === 'all' ? true : ticketKind === 'jira' ? t.jira : !t.jira));
+  const kindSel = el('select', { 'aria-label': 'Which tickets', onchange: (e) => { ticketKind = e.target.value; panels.tickets.replaceChildren(...ticketsTab()); } },
+    opt('jira', 'AD tickets', ticketKind), opt('none', 'Branches without a ticket', ticketKind), opt('all', 'Both', ticketKind));
+  const names = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([w, c]) => `${w} (${c})`).join(', ');
+  const cols = [
+    { k: 'ticket', h: 'Ticket', l: true }, { k: 'first', h: 'First shipped', v: (t) => (GIT ? fdate(t.first) : `${t.periods[0]}`) },
+    { k: 'periodsN', h: GIT ? 'Months' : 'Releases', s: (t) => t.periods.length, v: (t) => el('span', { title: t.periods.map(label).join(', ') }, String(t.periods.length)) },
+    { k: 'developer', h: 'Main developer', l: true, v: (t) => el('span', { title: names(t.authors) }, t.developer + (t.developers > 1 ? ` +${t.developers - 1}` : '')) },
+    { k: 'mergers', h: 'Merged by', l: true, s: (t) => t.mergers.join(', '), v: (t) => t.mergers.join(', ') },
+    repoNames.length > 1 && { k: 'repos', h: 'Repos', l: true, s: (t) => t.repos.join('+'), v: (t) => t.repos.join(' + ') },
+    { k: 'changes', h: 'Changes' }, { k: 'commits', h: 'Commits', v: (t) => n(t.commits) }, { k: 'files', h: 'Files', v: (t) => n(t.files) }, { k: 'lines', h: 'Lines', v: (t) => n(t.lines) },
+    { k: 'complexity', h: 'Size', l: true, s: (t) => ({ simple: 0, medium: 1, complex: 2 })[t.complexity], v: (t) => el('span', { class: 'dot ' + t.complexity }, t.complexity) },
+    { k: 'flags', h: '', l: true, s: false, v: (t) => [t.fix && el('span', { class: 'tag warn' }, 'fix'), t.late && el('span', { class: 'tag' }, 'late')].filter(Boolean) },
+    { k: 'branch', h: 'Branch', l: true, s: (t) => t.branches[0], v: (t) => el('code', { title: t.branches.join('\n') }, t.branches[0] + (t.branches.length > 1 ? ` +${t.branches.length - 1}` : '')) },
+  ].filter(Boolean);
+  return [el('div', { class: 'cols-2' }, kpis, chart),
+    el('section', {}, el('div', { class: 'head' }, el('div', {}, el('h2', {}, 'Tickets'), el('p', { class: 'sub' }, 'One row per ticket key across every release and repository. Hover a developer for everyone who committed to it. Ticket data comes from branch names only.')),
+      el('div', { class: 'controls no-print' }, kindSel)), ...sortable(cols, shown, 'first', { desc: false }))];
+}
+
+// ---- Activity maps: commits per day, one map for the team and one per developer.
+let activityQuery = '';
+function activityTab() {
+  const Y = DATA.year, start = Date.UTC(Y, F.from - 1, 1), end = Date.UTC(Y, F.to, 0);
+  const first = start - new Date(start).getUTCDay() * DAY_MS; // Sunday on or before the first day
+  const cols = Math.ceil((end - first) / DAY_MS / 7) + 1, C = 11, G = 2;
+  const level = (c) => (!c ? 0 : c === 1 ? 1 : c <= 3 ? 2 : c <= 6 ? 3 : 4);
+  const fills = ['var(--raised)', 'color-mix(in srgb, var(--accent), transparent 75%)', 'color-mix(in srgb, var(--accent), transparent 55%)', 'color-mix(in srgb, var(--accent), transparent 30%)', 'var(--accent)'];
+  const inRange = (d) => { const t = Date.parse(d + 'T00:00:00Z'); return t >= start && t <= end; };
+  const act = Object.fromEntries(Object.entries(DATA.cur.activity || {}).filter(([w]) => !F.dev || w === F.dev).map(([w, ds]) => [w, Object.fromEntries(Object.entries(ds).filter(([d]) => inRange(d)))]));
+  function heat(days, who, big, levels = level) {
+    const top = big ? 14 : 0;
+    const s = svg('svg', { viewBox: `0 0 ${cols * (C + G)} ${top + 7 * (C + G)}`, class: 'heat', role: 'img', 'aria-label': `${who}: commits per day` });
+    if (big) for (let mo = F.from - 1; mo < F.to; mo++) {
+      const t = Date.UTC(Y, mo, 1), col = Math.floor((t - first) / DAY_MS / 7);
+      svg('text', { x: col * (C + G), y: 10 }, s).textContent = MONTHS[mo];
+    }
+    for (let t = start; t <= end; t += DAY_MS) {
+      const d = new Date(t).toISOString().slice(0, 10), c = days[d] || 0, i = Math.floor((t - first) / DAY_MS);
+      const r = svg('rect', { x: Math.floor(i / 7) * (C + G), y: top + (i % 7) * (C + G), width: C, height: C, rx: 2, fill: fills[levels(c)] }, s);
+      r.append(Object.assign(document.createElementNS(NS, 'title'), { textContent: `${fdate(d)} ${Y}: ${c} commit${c === 1 ? '' : 's'}` }));
+    }
+    return s;
+  }
+  const team = {};
+  for (const ds of Object.values(act)) for (const [d, c] of Object.entries(ds)) team[d] = (team[d] || 0) + c;
+  // The team map uses its own scale: a quarter of the busiest day per step.
+  const tmax = Math.max(1, ...Object.values(team));
+  const teamLevel = (c) => (!c ? 0 : Math.min(4, Math.ceil((c / tmax) * 4)));
+  const ts = M.activitySummary(team, Y);
+  const devs = Object.entries(act).map(([who, ds]) => ({ who, ds, s: M.activitySummary(ds, Y) })).filter((x) => x.s.commits).sort((a, b) => b.s.commits - a.s.commits);
+  const facts = (s) => `${n(s.commits)} commits · ${n(s.activeDays)} active days · longest run ${s.streak} day${s.streak === 1 ? '' : 's'}${s.busiest ? ` · busiest ${fdate(s.busiest)} (${s.busiestCount})` : ''}`;
+  const legend = el('div', { class: 'legend' }, el('span', {}, 'Commits per day:'), ['none', '1', '2–3', '4–6', '7+'].map((l, i) => el('span', {}, el('i', { style: `background:${fills[i]}` }), l)));
+  const list = el('div', { class: 'heat-list' });
+  const drawList = () => list.replaceChildren(...devs.filter((x) => x.who.toLowerCase().includes(activityQuery)).map((x) =>
+    el('div', { class: 'heat-row' }, el('div', {}, el('h3', {}, x.who), el('p', { class: 'note' }, facts(x.s))), heat(x.ds, x.who, false))));
+  const find = el('input', { type: 'search', value: activityQuery, placeholder: 'Find a developer', 'aria-label': 'Find a developer in activity maps', oninput: (e) => { activityQuery = e.target.value.toLowerCase(); drawList(); } });
+  drawList();
+  return [el('section', {}, el('div', { class: 'head' }, el('div', {}, el('h2', {}, 'Activity maps'),
+    el('p', { class: 'sub' }, `Commits per day, by author date. Weeks run left to right, Sunday at the top. Follows the month and developer filters.`)), el('div', { class: 'controls no-print' }, find)),
+    el('div', { class: 'card' }, el('h3', {}, F.dev || 'Whole team'), el('p', { class: 'note' }, facts(ts) + ' · darkest is the busiest day'), heat(team, 'Whole team', true, teamLevel)),
+    legend, list)];
+}
+
+// ---- Quality signals
+function qualityTab() {
+  const q = D.now.quality, qp = D.prev && D.prev.quality;
+  const card = (title, value, how, list, d) => el('div', { class: 'card' }, el('h3', {}, title), el('b', {}, value), d, list && list.length ? el('ul', {}, list) : null, el('p', { class: 'how' }, how + ' A git signal, not a defect count.'));
+  return [el('section', { class: 'quality' }, el('div', {}, el('h2', {}, 'Quality signals'), el('p', { class: 'sub' }, 'Read from branch names and commit messages. Use them to ask questions, not to score people.')),
+    el('div', { class: 'cols' },
+      card('Bug-fix share', `${pct(q.fixShare)} · ${n(q.fixes)} changes`, 'A change is a fix when its branch starts with fix/, bugfix/ or hotfix/, or its ticket branch says fix, issue, bug or crash.', null, qp && delta(q.fixShare, qp.fixShare, { rate: true, good: -1 })),
+      card('Reverts', n(q.reverts.length), 'Commits whose message starts with Revert "…", in what shipped this year. A revert of a revert (re-applying a change) counts too. Follows the month filter only.', q.reverts.slice(0, 20).map((r) => el('li', {}, `${fdate(r.date)} · ${r.author} · ${r.subject.replace(/ of https?:\/\/\S+/, '').slice(0, 110)}`)), qp && delta(q.reverts.length, qp.reverts.length, { good: -1 })),
+      card('Rework', `${n(q.rework.length)} tickets · ${pct(q.reworkShare)}`, `The same AD ticket shipped in more than one ${UNIT}.`, q.rework.slice(0, 20).map((r) => el('li', {}, `${r.ticket}: ${r.periods.map(label).join(', ')}`)), qp && delta(q.reworkShare, qp.reworkShare, { rate: true, good: -1 })),
+      card('Very large changes', `${pct(q.complexShare)} complex`, 'Complex: more files or lines than the medium limits. The list shows the biggest changes by lines.', q.biggest.map((r) => el('li', {}, `${r.ticket} · ${r.developer} · ${n(r.files)} files, ${n(r.lines)} lines`)), qp && delta(q.complexShare, qp.complexShare, { rate: true, good: -1 })),
+      !GIT && card('Hotfix and follow-up releases', n(q.hotfixes.length), 'A hotfix release has a suffix after its date (2026-08-31-1); a follow-up is merged within 2 days of the previous release.', q.hotfixes.map((p) => el('li', {}, `${p.name} · ${p.kind} · ${p.changes} changes${p.gap != null ? ` · ${p.gap} days after the previous` : ''}`))),
+      card('Churn', pct(q.churn), 'Lines deleted as a share of lines added, over all commits. High churn means a lot of code was rewritten or removed.', null, qp && delta(q.churn, qp.churn, { rate: true, good: 0 }))))];
+}
+
+// ---- Delivery (releases only)
+function deliveryTab() {
+  const d = D.now.delivery, q = D.now.quality, ip = d.inProgress[0];
+  return [section('Delivery', 'How often releases go out and how long a release branch stays open.',
+    el('div', { class: 'grid' },
+      el('div', { class: 'card kpi' }, el('b', {}, d.cadenceMedian == null ? '—' : d.cadenceMedian + ' days'), el('span', {}, 'median time between releases'), el('p', { class: 'note' }, d.cadenceAvg == null ? '' : `average ${d.cadenceAvg.toFixed(1)} days`)),
+      el('div', { class: 'card kpi' }, el('b', {}, d.leadMedian == null ? '—' : d.leadMedian + ' days'), el('span', {}, 'median lead time'), el('p', { class: 'note' }, 'From the first merge into the release branch to its merge into the main branch.' + (d.leadMax != null ? ` Longest ${d.leadMax} days.` : ''))),
+      el('div', { class: 'card kpi' }, el('b', {}, n(q.late)), el('span', {}, `late additions (${pct(q.late / (T.changes || 1))})`), el('p', { class: 'note' }, `Changes merged into a release branch more than ${DATA.lateDays} days after its first merge.`)),
+      el('div', { class: 'card kpi' }, el('b', {}, ip ? ip.name : 'None'), el('span', {}, 'in progress'), el('p', { class: 'note' }, ip ? `${ip.changes} changes so far, not merged into the main branch yet.` : 'Every release in the scan is merged.'))))];
+}
+
+// ---- Scorecard per release or month
+function periodsTab() {
+  const pers = D.now.periods;
+  if (!pers.length) return [empty(`No ${UNITS} match the filters.`)];
+  const cols = [
+    { k: 'name', h: GIT ? 'Month' : 'Release', l: true, v: (p) => (GIT ? label(p.name) : p.name) }, { k: 'date', h: 'Date', v: (p) => fdate(p.date) }, { k: 'changes', h: 'Changes', v: (p) => n(p.changes) },
+    { k: 'mix', h: 'Mix', s: false, v: (p) => mixBar(p, p.changes) }, { k: 'complex', h: 'S / M / C', v: (p) => `${p.simple} / ${p.medium} / ${p.complex}` }, { k: 'developers', h: 'Devs', v: (p) => n(p.developers) },
+    { k: 'top', h: 'Top developer', l: true, s: (p) => p.topDeveloper[0], v: (p) => `${p.topDeveloper[0]} (${p.topDeveloper[1]})` },
+    { k: 'merger', h: 'Main merger', l: true, s: (p) => p.mainMerger[0], v: (p) => `${p.mainMerger[0]} (${p.mainMerger[1]})` }, { k: 'fixShare', h: 'Fix share', v: (p) => pct(p.fixShare) },
+    !GIT && { k: 'late', h: 'Late', v: (p) => n(p.late) }, !GIT && { k: 'leadDays', h: 'Lead time', v: (p) => (p.leadDays == null ? '—' : p.leadDays + ' d') },
+    !GIT && { k: 'kind', h: '', s: false, v: (p) => (p.inProgress ? el('span', { class: 'tag' }, 'in progress') : p.kind !== 'regular' ? el('span', { class: 'tag warn' }, p.kind) : '') },
+  ].filter(Boolean);
+  return [section(GIT ? 'Month by month' : 'Release scorecard', GIT ? 'Each month at a glance. Select a column to sort.' : `Each release at a glance. Lead time runs from the first merge into the release branch to its merge into the main branch; late changes entered more than ${DATA.lateDays} days after that first merge.`,
+    ...sortable(cols, pers, 'date', { desc: false }))];
+}
+
+refresh();
+</script>
+</body>
+</html>

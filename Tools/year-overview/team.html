@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Team analytics · Year Overview</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="team.css">
+  <script src="team.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10m6 10V4m6 16v-7m4 7H3"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+    <symbol id="i-sync" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8m0-4v4h4m-4 5a8 8 0 0 0 14.3 4.9L20 16m0 4v-4h-4"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 5h16l-6 7v6l-4 2v-8z"/></symbol>
+  </svg>
+
+  <header class="titlebar">
+    <span class="app-icon"><svg aria-hidden="true"><use href="#i-chart"/></svg></span>
+    <h1>Year Overview</h1>
+    <nav class="tabs app-switch" aria-label="Area">
+      <a href="index.html">Release Stats</a>
+      <a href="team.html" aria-current="page">Team Analytics</a>
+    </nav>
+    <span class="status" id="syncStatus" role="status" aria-live="polite"><span class="status-dot"></span><span id="syncLabel">Loading…</span></span>
+    <button class="title-button" type="button" id="syncBtn" title="Read new commits from the repositories"><svg aria-hidden="true"><use href="#i-sync"/></svg> Sync</button>
+  </header>
+
+  <div class="ta">
+    <nav class="nav" id="nav" aria-label="Team Analytics"></nav>
+    <div class="main">
+      <div class="topbar">
+        <button type="button" class="square quiet" id="navToggle" aria-label="Hide sidebar" aria-controls="nav" aria-expanded="true" title="Hide sidebar"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
+        <div class="search">
+          <svg aria-hidden="true"><use href="#i-search"/></svg>
+          <input type="search" id="search" placeholder="Search people, modules, files, commits" aria-label="Global search" autocomplete="off">
+          <div class="search-results" id="searchResults" role="listbox" hidden></div>
+        </div>
+        <button type="button" class="square quiet" id="themeBtn" aria-label="Switch light and dark" title="Switch light and dark"><svg aria-hidden="true"><use href="#i-moon"/></svg></button>
+        <button type="button" class="square quiet" id="lockBtn" aria-label="Lock private notes" title="Lock private notes" hidden><svg aria-hidden="true"><use href="#i-lock"/></svg></button>
+      </div>
+      <div class="scopebar" id="scopebar">
+        <label class="date">Period <select id="preset" aria-label="Period"></select></label>
+        <span class="custom" id="custom" hidden>
+          <input type="date" id="from" aria-label="From"> – <input type="date" id="to" aria-label="To">
+        </span>
+        <span class="period-note" id="periodNote"></span>
+        <button type="button" id="filtersToggle" aria-controls="filterbar" aria-expanded="false"><svg aria-hidden="true"><use href="#i-filter"/></svg> <span id="filterLabel">Filters</span></button>
+      </div>
+      <div class="filterbar" id="filterbar" hidden></div>
+      <div class="demo-banner" id="demoBanner" hidden>You're viewing sample Git history. <a href="#s-sync">Data settings</a></div>
+      <div class="progress-line" id="progress" hidden><i></i><span></span></div>
+      <main class="page" id="page" tabindex="-1"></main>
+    </div>
+    <aside class="panel" id="panel" aria-label="Details" hidden>
+      <div class="panel-head"><h2 id="panelTitle">Details</h2><button type="button" class="square quiet" id="panelClose" aria-label="Close details"><svg aria-hidden="true"><use href="#i-x"/></svg></button></div>
+      <div class="panel-body" id="panelBody"></div>
+    </aside>
+  </div>
+</body>
+</html>

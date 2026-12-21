@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; frame-src file:">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Year Overview</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="renderer.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10m6 10V4m6 16v-7m4 7H3"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 14 6-6 6 6"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9 7 7m10 10 2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v12m-5-5 5 5 5-5M5 20h14"/></symbol>
+    <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M6 18 18 6M8 6h10v10"/></symbol>
+  </svg>
+
+  <header class="titlebar">
+    <span class="app-icon"><svg aria-hidden="true"><use href="#i-chart"/></svg></span>
+    <h1>Year Overview</h1>
+    <nav class="tabs app-switch" aria-label="Area">
+      <a href="index.html" aria-current="page">Release Stats</a>
+      <a href="team.html">Team Analytics</a>
+    </nav>
+    <span class="status" id="pill" role="status" aria-live="polite"><span class="status-dot"></span><span id="pillLabel">Ready</span></span>
+    <button class="title-button" type="button" id="settingsOpen" aria-label="Settings" title="Settings"><svg aria-hidden="true"><use href="#i-gear"/></svg> Settings</button>
+  </header>
+
+  <main class="workspace">
+    <aside class="setup" aria-labelledby="setupTitle">
+      <div class="setup-scroll">
+        <h2 id="setupTitle">Release Scan</h2>
+        <div class="config-fields">
+          <div class="field-group">
+            <span class="group-label" id="modeLabel">Count by</span>
+            <div class="tabs" role="group" aria-labelledby="modeLabel">
+              <button type="button" data-mode="releases" aria-pressed="true">Releases</button>
+              <button type="button" data-mode="git" aria-pressed="false">All Changes</button>
+            </div>
+            <p class="field-info" id="modeInfo"></p>
+          </div>
+          <div class="field-group">
+            <span class="group-label" id="reposLabel">Repositories</span>
+            <ul class="repo-list" id="repos" aria-labelledby="reposLabel"></ul>
+            <button type="button" class="add-repo" id="addRepo"><svg aria-hidden="true"><use href="#i-plus"/></svg> Add repository</button>
+          </div>
+          <div class="field-group">
+            <div class="two">
+              <div>
+                <label for="year">Year</label>
+                <input type="number" id="year" min="2000" max="2100" step="1">
+              </div>
+              <div>
+                <label for="compareYear">Compare with</label>
+                <input type="number" id="compareYear" min="2000" max="2100" step="1" placeholder="None">
+              </div>
+            </div>
+            <p class="field-info">Leave Compare with empty to compare the first and second half of the year.</p>
+          </div>
+          <div class="field-group" id="extraGroup">
+            <label for="extraRef">Also include an unmerged release</label>
+            <select id="extraRef"><option value="">None</option></select>
+            <p class="field-info" id="extraInfo">Remote release branches not yet merged into the main branch.</p>
+          </div>
+        </div>
+      </div>
+      <div class="setup-footer">
+        <button type="button" class="primary start" id="run">Fetch and scan <svg class="end-icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        <div class="progress" id="progress" hidden>
+          <progress id="progressBar"></progress>
+          <p id="progressText"></p>
+        </div>
+        <div id="warnings"></div>
+        <p class="inline-error" id="error" role="alert" hidden></p>
+      </div>
+    </aside>
+
+    <section class="results" aria-label="Results">
+      <div class="results-bar" id="resultsBar" hidden>
+        <div class="tabs view-tabs" role="tablist" aria-label="Result view">
+          <button type="button" role="tab" data-view="dashboard" aria-pressed="true" aria-selected="true">Dashboard</button>
+          <button type="button" role="tab" data-view="overview" aria-pressed="false" aria-selected="false">Year overview</button>
+        </div>
+        <p class="summary" id="summary"></p>
+        <details class="export-options" id="exportOptions">
+          <summary><svg aria-hidden="true"><use href="#i-down"/></svg> Export</summary>
+          <div class="export-list">
+            <button type="button" id="exportPdf">Dashboard PDF</button>
+            <button type="button" data-export="changes:csv">Changes CSV</button>
+            <button type="button" data-export="changes:json">Changes JSON</button>
+            <button type="button" data-export="devstats:csv">Developer Stats CSV</button>
+            <button type="button" data-export="devstats:json">Developer Stats JSON</button>
+          </div>
+        </details>
+        <button type="button" id="openOverview" title="Open in your browser"><svg aria-hidden="true"><use href="#i-arrow-up-right"/></svg> Open in Browser</button>
+      </div>
+      <div class="empty" id="empty">
+        <h2 id="emptyTitle">Create a Release Report</h2>
+        <p id="emptyHint">Add a local Git repository to see what shipped, when it landed, and who contributed.</p>
+        <button type="button" id="emptyAction" class="primary">Add Repository</button>
+      </div>
+      <iframe id="dashboard" title="Dashboard" hidden></iframe>
+      <iframe id="overview" title="Year overview" hidden></iframe>
+    </section>
+  </main>
+
+  <dialog class="dialog" id="settingsDialog" aria-labelledby="settingsTitle">
+    <form method="dialog" id="settingsForm">
+      <div class="dialog-header">
+        <h2 id="settingsTitle">Settings</h2>
+        <p>Saved on this computer. They apply to the next scan.</p>
+      </div>
+      <div class="dialog-body config-fields">
+        <div class="field-group">
+          <label for="appName">Title in the overview</label>
+          <input type="text" id="appName">
+        </div>
+        <div class="field-group">
+          <label>Complexity limits</label>
+          <div class="limits">
+            <b>Simple</b>
+            <label>at most <input type="number" min="0" id="simpleFiles" aria-label="Simple: at most this many files"> files</label>
+            <label>under <input type="number" min="0" id="simpleLines" aria-label="Simple: fewer than this many lines"> lines</label>
+            <b>Medium</b>
+            <label>at most <input type="number" min="0" id="mediumFiles" aria-label="Medium: at most this many files"> files</label>
+            <label>at most <input type="number" min="0" id="mediumLines" aria-label="Medium: at most this many lines"> lines</label>
+          </div>
+          <p class="field-info">Anything bigger is complex. A change must meet both limits.</p>
+        </div>
+        <div class="field-group">
+          <label for="lateDays">Late addition after (days)</label>
+          <input type="number" min="0" id="lateDays" aria-describedby="lateInfo">
+          <p class="field-info" id="lateInfo">A change merged into a release branch more than this many days after the release's first merge counts as a late addition.</p>
+        </div>
+        <div class="field-group">
+          <label for="aliases">Name aliases</label>
+          <textarea id="aliases" spellcheck="false" aria-describedby="aliasesInfo"></textarea>
+          <p class="field-info" id="aliasesInfo">One per line: <code>pattern =&gt; Real Name</code>. The pattern is a case-insensitive regular expression matched against the git author name.</p>
+        </div>
+        <div class="field-group">
+          <label for="skipFiles">Skipped files</label>
+          <textarea id="skipFiles" class="short" spellcheck="false" aria-describedby="skipInfo"></textarea>
+          <p class="field-info" id="skipInfo">One regular expression per line, matched against file paths. Left out of change sizes and line counts.</p>
+        </div>
+        <div class="field-group">
+          <label for="skipLineFiles">Also skipped from developer line counts</label>
+          <textarea id="skipLineFiles" class="short" spellcheck="false"></textarea>
+        </div>
+        <p class="inline-error" id="settingsError" role="alert" hidden></p>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" class="text-button neutral selection" id="settingsReset">Restore defaults</button>
+        <button type="button" id="settingsCancel">Cancel</button>
+        <button type="submit" class="primary" id="settingsSave">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+</body>
+</html>

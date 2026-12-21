@@ -1,0 +1,384 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>{{TITLE}}</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Same palette and fonts as the dashboard (dashboard.html), so both views look like one app. */
+:root {
+  --bg: #f8f6fb; --panel: #ffffff; --ink: #241a34; --muted: #5d506e; --line: #ded6e8;
+  --accent: #5b32a5; --accent-soft: #eae0fa;
+  --simple: #6cc3a8; --medium: #e6b454; --complex: #e0707a;
+  --display: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --body: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  --r: 12px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #15131b; --panel: #201d28; --ink: #f3eef9; --muted: #bcb2ca; --line: #352f41;
+  --accent: #c3afff; --accent-soft: #302447; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #15131b; --panel: #201d28; --ink: #f3eef9; --muted: #bcb2ca; --line: #352f41;
+  --accent: #c3afff; --accent-soft: #302447; color-scheme: dark }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 32px 64px; display: grid; gap: 72px; }
+h1, h2 { font-family: var(--display); text-wrap: balance; margin: 0; letter-spacing: -0.02em; }
+h2 { font-size: clamp(1.5rem, 3vw, 2.1rem); font-weight: 700; }
+.eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.lede { color: var(--muted); max-width: 62ch; margin: 8px 0 0; }
+.num { font-variant-numeric: tabular-nums; }
+section { display: grid; gap: 20px; min-width: 0; }
+
+/* hero */
+.hero { display: grid; gap: 28px; padding-top: 24px; }
+.hero h1 { font-size: clamp(2.6rem, 8vw, 5.4rem); font-weight: 800; line-height: .95; }
+.hero h1 em { font-style: normal; color: var(--accent); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.stat { background: var(--panel); padding: 18px 18px 16px; display: grid; gap: 4px; min-width: 0; }
+.stat b { font-family: var(--display); font-size: clamp(1.8rem, 4vw, 2.6rem); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.stat span { color: var(--muted); font-size: 13px; }
+.stat.hl b { color: var(--accent); }
+
+/* timeline */
+.chart-box { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 16px 12px 8px; min-width: 0; }
+.chart-box svg { display: block; width: 100%; height: auto; overflow: visible; }
+.axis text { fill: var(--muted); font-size: 11px; font-family: var(--mono); }
+.axis line, .grid line { stroke: var(--line); }
+.bar { cursor: pointer; transform-box: fill-box; transform-origin: bottom; transition: opacity .2s; }
+.bar-group:hover .bar, .bar-group:focus .bar { opacity: .8; }
+.bar-group { outline: none; }
+.bar-group.sel .cap { fill: var(--accent); font-weight: 600; }
+.bar-group .sel-mark { opacity: 0; }
+.bar-group.sel .sel-mark { opacity: 1; }
+.cap { fill: var(--muted); font-size: 11px; font-family: var(--mono); }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 6px 20px rgb(0 0 0 / .12); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tip strong { font-family: var(--mono); display: block; margin-bottom: 2px; }
+
+/* inspector */
+.inspector { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 16px; }
+@media (max-width: 760px) { .inspector { grid-template-columns: 1fr; } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 18px; display: grid; gap: 12px; align-content: start; min-width: 0; }
+.card h3 { margin: 0; font-family: var(--mono); font-size: 15px; font-weight: 500; }
+.split { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--line); }
+.split > div { transition: flex-grow .6s cubic-bezier(.2,.8,.2,1); }
+.kv { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 14px; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.list-wrap { max-height: 360px; overflow: auto; border-top: 1px solid var(--line); }
+.chg { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 2px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.chg code { font-family: var(--mono); font-size: 12px; }
+.chg .who { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip { font-family: var(--mono); font-size: 11px; padding: 2px 8px; border-radius: 999px; color: #fff; }
+.chip.s { background: var(--simple); } .chip.m { background: var(--medium); } .chip.c { background: var(--complex); }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* complexity */
+.cx { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+.cx .card b { font-family: var(--display); font-size: 2.4rem; line-height: 1; font-weight: 700; }
+.cx .card p { margin: 0; color: var(--muted); font-size: 13px; }
+.cx .pct { font-family: var(--mono); font-size: 13px; }
+
+/* toggles */
+.seg { display: inline-flex; flex-wrap: wrap; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 4px; }
+.seg button { font: 500 13px var(--body); color: var(--muted); background: none; border: 0; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
+.seg button:focus-visible, .bar-group:focus-visible .bar, .more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* leaderboard */
+.board { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 8px 16px; }
+.row { position: absolute; left: 16px; right: 16px; height: 40px; display: grid; grid-template-columns: 28px minmax(90px, 200px) minmax(0, 1fr) 72px; gap: 12px; align-items: center; transition: transform .6s cubic-bezier(.2,.8,.2,1), opacity .4s; }
+.row .rk { font-family: var(--mono); font-size: 12px; color: var(--muted); text-align: right; }
+.row .nm { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .track { height: 14px; border-radius: 4px; background: var(--accent-soft); overflow: hidden; }
+.row .fill { height: 100%; background: var(--accent); border-radius: 4px; transform-origin: left; transition: transform .7s cubic-bezier(.2,.8,.2,1); }
+.row .val { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--mono); font-size: 13px; }
+.row.top .nm::after { content: " ★"; color: var(--medium); }
+@media (max-width: 520px) { .row { grid-template-columns: 22px minmax(70px, 120px) minmax(0, 1fr) 60px; gap: 8px; } }
+.more { justify-self: start; font: 500 13px var(--body); color: var(--accent); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+
+footer { color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); padding-top: 20px; }
+footer ul { margin: 8px 0 0; padding-left: 1.2em; max-width: 80ch; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="wrap">
+  <header class="hero" id="top">
+    <div>
+      <div class="eyebrow">{{PERIOD}}</div>
+      <h1>{{HEADLINE}}</h1>
+      <p class="lede" id="hero-lede"></p>
+    </div>
+    <div class="stats">
+      <div class="stat hl"><b data-count="changes">0</b><span>changes shipped</span></div>
+      <div class="stat"><b data-count="avg" data-dec="1">0</b><span>changes per {{UNIT}}</span></div>
+      <div class="stat"><b data-count="devs">0</b><span>developers shipped code</span></div>
+      <div class="stat"><b data-count="commits">0</b><span>commits</span></div>
+      <div class="stat"><b data-count="added" data-short="1">0</b><span>lines added</span></div>
+      <div class="stat"><b data-count="deleted" data-short="1">0</b><span>lines deleted</span></div>
+    </div>
+  </header>
+
+  <section id="timeline">
+    <div>
+      <div class="eyebrow">{{UNIT_TITLE}} by {{UNIT}}</div>
+      <h2>Every {{UNIT}}, and what went in it</h2>
+      <p class="lede">Bar height is the number of changes. Pick a {{UNIT}} to see its tickets, who built them and who merged them.</p>
+    </div>
+    <div class="legend"><span><i style="background:var(--simple)"></i>Simple</span><span><i style="background:var(--medium)"></i>Medium</span><span><i style="background:var(--complex)"></i>Complex</span></div>
+    <div class="chart-box" id="chart"><div class="tip" id="tip" hidden></div></div>
+    <div class="inspector">
+      <div class="card" id="rel-summary"></div>
+      <div class="card">
+        <div class="filters seg" id="cx-filter" role="group" aria-label="Filter changes by complexity">
+          <button type="button" data-cx="" aria-pressed="true">All</button>
+          <button type="button" data-cx="s" aria-pressed="false">Simple</button>
+          <button type="button" data-cx="m" aria-pressed="false">Medium</button>
+          <button type="button" data-cx="c" aria-pressed="false">Complex</button>
+        </div>
+        <div class="list-wrap" id="rel-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="complexity">
+    <div>
+      <div class="eyebrow">How big were the changes</div>
+      <h2 id="cx-title">Most changes were small</h2>
+      <p class="lede">Sized from git: files and lines changed on each branch, without lock files or the Xcode project file.</p>
+    </div>
+    <div class="split" id="cx-split" style="height:16px;border-radius:8px"></div>
+    <div class="cx" id="cx-cards"></div>
+  </section>
+
+  <section id="people">
+    <div>
+      <div class="eyebrow">The people</div>
+      <h2>Who shipped the most</h2>
+      <p class="lede">Changes are credited to whoever wrote most of a branch's commits. Commits and lines count every commit {{SHIPPED}}, without dependency patches or lock files.</p>
+    </div>
+    <div class="seg" id="metric" role="group" aria-label="Rank developers by">
+      <button type="button" data-m="ch" aria-pressed="true">Changes</button>
+      <button type="button" data-m="cm" aria-pressed="false">Commits</button>
+      <button type="button" data-m="ad" aria-pressed="false">Lines added</button>
+      <button type="button" data-m="de" aria-pressed="false">Lines deleted</button>
+      <button type="button" data-m="c" aria-pressed="false">Complex changes</button>
+    </div>
+    <div class="board" id="board" role="list"></div>
+    <button type="button" class="more" id="more">Show everyone</button>
+  </section>
+
+  <section id="mergers">
+    <div>
+      <div class="eyebrow">Gatekeepers</div>
+      <h2 id="merge-title">Who merged changes</h2>
+      <p class="lede">Author of the merge that brought each change into {{MERGED_INTO}}.</p>
+    </div>
+    <div class="board" id="mboard" role="list"></div>
+  </section>
+
+  <footer>
+    <strong>How this was counted</strong>
+    <ul>
+      {{RULES}}
+    </ul>
+  </footer>
+</div>
+
+<script>
+const DATA = {{DATA}};
+const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fmt = new Intl.NumberFormat('en-US');
+const short = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'K' : fmt.format(n);
+const CX = { s: 'Simple', m: 'Medium', c: 'Complex' };
+const GIT = DATA.mode === 'git';
+const label = (r) => GIT ? new Date(r + '-01T00:00:00Z').toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' }) : 'release/' + r;
+const rels = DATA.releases.map((r) => {
+  const n = { s: 0, m: 0, c: 0 };
+  r.c.forEach((x) => n[x[3]]++);
+  return { ...r, list: r.c, total: r.c.length, ...n };
+});
+const all = rels.flatMap((r) => r.list);
+const devs = DATA.devs;
+const T = {
+  releases: rels.length, changes: all.length, avg: all.length / rels.length,
+  devs: devs.filter((d) => d.cm > 0 || d.ch > 0).length,
+  commits: devs.reduce((s, d) => s + d.cm, 0), added: devs.reduce((s, d) => s + d.ad, 0), deleted: devs.reduce((s, d) => s + d.de, 0),
+};
+const biggest = rels.reduce((a, b) => (b.total > a.total ? b : a));
+const fmtDate = (s) => new Date(s + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+document.getElementById('hero-lede').textContent =
+  GIT ? `${fmt.format(T.changes)} changes landed on the main branch, about ${Math.round(T.avg)} a month. The busiest month was ${label(biggest.r)} with ${biggest.total} changes.`
+    : `${fmt.format(T.changes)} changes went out across ${T.releases} releases, about one every ${Math.round(DATA.days / T.releases)} days. The busiest was release/${biggest.r} with ${biggest.total} changes, merged ${fmtDate(biggest.d)}.`;
+
+// count-up
+document.querySelectorAll('[data-count]').forEach((el) => {
+  const v = T[el.dataset.count], dec = +el.dataset.dec || 0;
+  const show = (x) => el.dataset.short ? short(Math.round(x)) : dec ? x.toFixed(dec) : fmt.format(Math.round(x));
+  if (!motion) { el.textContent = show(v); return; }
+  const t0 = performance.now(), dur = 1400;
+  const step = (t) => { const p = Math.min(1, (t - t0) / dur); el.textContent = show(v * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+});
+
+// timeline chart
+const NS = 'http://www.w3.org/2000/svg';
+const svgEl = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.append(e); return e; };
+let selected = biggest.r, cxFilter = '';
+const box = document.getElementById('chart'), tip = document.getElementById('tip');
+let svg;
+function drawChart(animate) {
+  if (svg) svg.remove();
+  const W = Math.max(320, box.clientWidth - 24), H = W < 600 ? 240 : 300;
+  const m = { t: 22, r: 6, b: 28, l: 30 };
+  svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Changes per ${GIT ? 'month' : 'release'} in ${DATA.year}, from ${rels[0].total} in the first to ${rels.at(-1).total} in the last; the biggest had ${biggest.total}.` });
+  box.prepend(svg);
+  const t0 = Date.UTC(DATA.year, 0, 1), t1 = Date.UTC(DATA.year, 11, GIT ? 31 : 8);
+  const x = (d) => m.l + ((Date.parse(d + 'T00:00:00Z') - t0) / (t1 - t0)) * (W - m.l - m.r);
+  const max = Math.ceil(biggest.total / 10) * 10;
+  const y = (v) => H - m.b - (v / max) * (H - m.t - m.b);
+  const g = svgEl('g', { class: 'grid' }, svg), ax = svgEl('g', { class: 'axis' }, svg);
+  for (let v = 0; v <= max; v += 10) {
+    svgEl('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, g);
+    svgEl('text', { x: m.l - 6, y: y(v) + 4, 'text-anchor': 'end' }, ax).textContent = v;
+  }
+  for (let mo = 0; mo < 12; mo++) {
+    const d = new Date(Date.UTC(DATA.year, mo, 1)).toISOString().slice(0, 10);
+    if (W < 600 && mo % 2) continue;
+    svgEl('text', { x: x(d), y: H - 8, 'text-anchor': 'start' }, ax).textContent = new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
+  }
+  const bw = Math.max(6, Math.min(22, (W - m.l - m.r) / 40));
+  rels.forEach((r, i) => {
+    const gr = svgEl('g', { class: 'bar-group' + (r.r === selected ? ' sel' : ''), tabindex: 0, role: 'button', 'aria-label': `${label(r.r)}: ${r.total} changes` }, svg);
+    const cx = x(r.d);
+    let base = 0;
+    for (const k of ['s', 'm', 'c']) {
+      if (!r[k]) continue;
+      const rect = svgEl('rect', { class: 'bar', x: cx - bw / 2, y: y(base + r[k]), width: bw, height: y(base) - y(base + r[k]), fill: `var(--${{ s: 'simple', m: 'medium', c: 'complex' }[k]})` }, gr);
+      if (animate && motion) rect.animate([{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], { duration: 700, delay: 200 + i * 35, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+      base += r[k];
+    }
+    svgEl('rect', { class: 'sel-mark', x: cx - bw / 2 - 3, y: y(r.total) - 3, width: bw + 6, height: y(0) - y(r.total) + 6, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 1.5, rx: 3 }, gr);
+    if (r.total >= 30 || r.r === selected) svgEl('text', { class: 'cap', x: cx, y: y(r.total) - 7, 'text-anchor': 'middle' }, gr).textContent = r.total;
+    const pick = () => { selected = r.r; drawChart(false); renderRelease(); };
+    gr.addEventListener('click', pick);
+    gr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+    gr.addEventListener('mousemove', (e) => {
+      tip.replaceChildren();
+      const s = document.createElement('strong'); s.textContent = label(r.r); tip.append(s);
+      tip.append(GIT ? `${r.total} changes` : `${r.total} changes · ${r.pr ? 'merged' : 'as of'} ${fmtDate(r.d)}`, document.createElement('br'), `${r.s} simple · ${r.m} medium · ${r.c} complex`);
+      tip.hidden = false;
+      const b = box.getBoundingClientRect();
+      tip.style.left = Math.max(4, Math.min(e.clientX - b.left + 12, b.width - tip.offsetWidth - 4)) + 'px';
+      tip.style.top = Math.max(4, e.clientY - b.top - tip.offsetHeight - 10) + 'px';
+    });
+    gr.addEventListener('mouseleave', () => { tip.hidden = true; });
+  });
+}
+
+function splitBar(el, n) {
+  el.replaceChildren(...['s', 'm', 'c'].map((k) => { const d = document.createElement('div'); d.style.background = `var(--${{ s: 'simple', m: 'medium', c: 'complex' }[k]})`; d.style.flexGrow = n[k]; return d; }));
+}
+function topBy(list, idx) { const c = {}; list.forEach((x) => { c[x[idx]] = (c[x[idx]] || 0) + 1; }); return Object.entries(c).sort((a, b) => b[1] - a[1]); }
+function renderRelease() {
+  const r = rels.find((x) => x.r === selected);
+  const box = document.getElementById('rel-summary');
+  box.replaceChildren();
+  const h = document.createElement('h3'); h.textContent = label(r.r); box.append(h);
+  const sub = document.createElement('div'); sub.className = 'lede'; sub.style.margin = 0;
+  sub.textContent = (GIT ? `${label(r.r)} ${DATA.year}` : r.pr ? `PR #${r.pr} · merged ${fmtDate(r.d)}` : `Not merged into ${DATA.main} yet · as of ${fmtDate(r.d)}`) + (r.r === biggest.r ? ' · biggest of the year' : ''); box.append(sub);
+  const sp = document.createElement('div'); sp.className = 'split'; splitBar(sp, r); box.append(sp);
+  const dl = document.createElement('dl'); dl.className = 'kv';
+  const add = (k, v) => { const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = v; dl.append(dt, dd); };
+  add('Changes', r.total); add('Simple / medium / complex', `${r.s} / ${r.m} / ${r.c}`);
+  const td = topBy(r.list, 1), tm = topBy(r.list, 2);
+  add('Developers', td.length);
+  if (td.length) add('Top developer', `${td[0][0]} (${td[0][1]})`);
+  if (tm.length) add('Merged mostly by', `${tm[0][0]} (${tm[0][1]})`);
+  box.append(dl);
+  renderList();
+}
+function renderList() {
+  const r = rels.find((x) => x.r === selected);
+  const list = document.getElementById('rel-list');
+  const items = r.list.filter((x) => !cxFilter || x[3] === cxFilter).sort((a, b) => b[5] - a[5]);
+  list.replaceChildren(...items.map((x) => {
+    const row = document.createElement('div'); row.className = 'chg'; row.setAttribute('role', 'listitem');
+    const code = document.createElement('code'); code.textContent = x[0];
+    const who = document.createElement('span'); who.className = 'who'; who.textContent = `${x[1]} · merged by ${x[2]} · ${x[4]} files, ${fmt.format(x[5])} lines`;
+    const chip = document.createElement('span'); chip.className = 'chip ' + x[3]; chip.textContent = CX[x[3]];
+    row.append(code, who, chip); return row;
+  }));
+  if (!items.length) { const p = document.createElement('p'); p.className = 'lede'; p.textContent = `No changes of this size in this ${GIT ? 'month' : 'release'}.`; list.append(p); }
+}
+document.querySelectorAll('#cx-filter button').forEach((b) => b.addEventListener('click', () => {
+  cxFilter = b.dataset.cx;
+  document.querySelectorAll('#cx-filter button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+  renderList();
+}));
+
+// complexity
+const totals = { s: 0, m: 0, c: 0 }; all.forEach((x) => totals[x[3]]++);
+splitBar(document.getElementById('cx-split'), totals);
+const rules = { s: 'Up to 3 files, under 100 lines', m: 'Up to 15 files and 500 lines', c: 'More than 15 files or 500 lines' };
+document.getElementById('cx-title').textContent = `${Math.round((totals.s / all.length) * 100)}% of changes were simple, ${totals.c} were complex`;
+document.getElementById('cx-cards').replaceChildren(...['s', 'm', 'c'].map((k) => {
+  const c = document.createElement('div'); c.className = 'card';
+  c.style.borderTop = `4px solid var(--${{ s: 'simple', m: 'medium', c: 'complex' }[k]})`;
+  const top = rels.reduce((a, b) => (b[k] > a[k] ? b : a));
+  const dev = Object.entries(all.filter((x) => x[3] === k).reduce((o, x) => ((o[x[1]] = (o[x[1]] || 0) + 1), o), {})).sort((a, b) => b[1] - a[1])[0];
+  c.innerHTML = '<div class="eyebrow"></div><b class="num"></b><span class="pct"></span><p></p><p></p>';
+  c.children[0].textContent = CX[k]; c.children[1].textContent = fmt.format(totals[k]);
+  c.children[2].textContent = Math.round((totals[k] / all.length) * 100) + '% of all changes';
+  c.children[3].textContent = rules[k];
+  c.children[4].textContent = dev ? `Most in ${label(top.r)} (${top[k]}) · most by ${dev[0]} (${dev[1]})` : 'No changes in this category.';
+  return c;
+}));
+
+// leaderboards
+function board(el, rows, label, limit) {
+  const shown = rows.slice(0, limit), max = shown[0]?.v || 1, RH = 44;
+  el.style.height = shown.length * RH + 16 + 'px';
+  const existing = new Map([...el.children].map((c) => [c.dataset.name, c]));
+  const keep = new Set();
+  shown.forEach((r, i) => {
+    let row = existing.get(r.n);
+    if (!row) {
+      row = document.createElement('div'); row.className = 'row'; row.dataset.name = r.n; row.setAttribute('role', 'listitem');
+      row.innerHTML = '<span class="rk"></span><span class="nm"></span><span class="track"><span class="fill" style="display:block"></span></span><span class="val"></span>';
+      row.children[1].textContent = r.n;
+      row.style.transform = `translateY(${shown.length * RH}px)`; row.style.opacity = '0';
+      row.querySelector('.fill').style.transform = 'scaleX(0)';
+      el.append(row);
+      row.getBoundingClientRect();
+    }
+    keep.add(r.n);
+    row.classList.toggle('top', i === 0);
+    row.children[0].textContent = i + 1;
+    row.children[3].textContent = label(r.v);
+    row.style.transform = `translateY(${8 + i * RH}px)`; row.style.opacity = '1';
+    row.querySelector('.fill').style.transform = `scaleX(${r.v / max})`;
+  });
+  existing.forEach((row, n) => { if (!keep.has(n)) row.remove(); });
+}
+let metric = 'ch', showAll = false;
+const LBL = { ch: fmt.format, cm: fmt.format, ad: short, de: short, c: fmt.format };
+function drawBoard() {
+  const rows = devs.map((d) => ({ n: d.n, v: d[metric] })).filter((r) => r.v > 0).sort((a, b) => b.v - a.v || a.n.localeCompare(b.n));
+  board(document.getElementById('board'), rows, LBL[metric], showAll ? rows.length : 10);
+  document.getElementById('more').textContent = showAll ? 'Show top 10' : `Show everyone (${rows.length})`;
+}
+document.querySelectorAll('#metric button').forEach((b) => b.addEventListener('click', () => {
+  metric = b.dataset.m;
+  document.querySelectorAll('#metric button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+  drawBoard();
+}));
+document.getElementById('more').addEventListener('click', () => { showAll = !showAll; drawBoard(); });
+const mrows = DATA.mergers.map((m) => ({ n: m.n, v: m.v }));
+document.getElementById('merge-title').textContent = `${mrows[0].n} merged ${Math.round((mrows[0].v / all.length) * 100)}% of all changes${GIT ? '' : ' into releases'}`;
+
+drawChart(true); renderRelease(); drawBoard(); board(document.getElementById('mboard'), mrows, fmt.format, 10);
+let rw, lastW = box.clientWidth; new ResizeObserver(() => { if (box.clientWidth === lastW) return; lastW = box.clientWidth; clearTimeout(rw); rw = setTimeout(() => drawChart(false), 120); }).observe(box);
+</script>
+
+</body></html>
