@@ -78,7 +78,7 @@ try {
   const repoIs=async name=>{for(let i=0;i<40 && await run("repoContext.r").catch(()=>"")!==name;i++) await new Promise(r=>setTimeout(r,50));assert.equal(await run("repoContext.r"),name);};
   await waitForPage("index.html",option+":nth-child(3)");
   assert.deepEqual(await listed(),[]);
-  await clickOn("#repoPick");
+  await clickOn("#repoButton");
   assert.deepEqual(await listed(),["Mobile / mobile-app","Web / web-app","Platform / api-gateway"]);
   await screen("repo-picker");
   await send("Input.insertText",{text:"web"});
@@ -86,23 +86,24 @@ try {
   assert.equal(await run("repoContext.r"),"mobile-app");
   await pressKey("Escape");
   assert.deepEqual(await listed(),[]);
-  await clickOn("#repoPick"); await clickOn(option);
+  await clickOn("#repoButton"); await clickOn(option);
   await repoIs("web-app"); await waitForPage("index.html",option+":nth-child(3)");
-  await clickOn("#repoPick"); await pressKey("ArrowDown"); await pressKey("Enter");
+  await clickOn("#repoButton"); await pressKey("ArrowDown"); await pressKey("Enter");
   await repoIs("mobile-app"); await waitForPage("index.html",option+":nth-child(3)");
   // A refused or empty listing says so inside the open list.
+  await clickOn("#repoButton");
   await run("api.repositories=async()=>{throw Error('Access denied')};collectionPick.onchange()");
   await new Promise(r=>setTimeout(r,50));
-  assert.match(await run("document.querySelector('.repoMenu p').checkVisibility()&&document.querySelector('.repoMenu p').textContent"),/Access denied/);
+  assert.match(await run("document.querySelector('#repoButtonPanel p').checkVisibility()&&document.querySelector('#repoButtonPanel p').textContent"),/Access denied/);
   await run("api.repositories=async()=>[];collectionPick.onchange()");
   await new Promise(r=>setTimeout(r,50));
-  assert.match(await run("document.querySelector('.repoMenu p').textContent"),/returned no repositories/);
+  assert.match(await run("document.querySelector('#repoButtonPanel p').textContent"),/returned no repositories/);
   await page("index.html",".row .prsummary");
   // Every page can switch repository. A PR opens the other repository's inbox; a release keeps its tag.
   const prUrl=await run("document.querySelector('.prsummary').href");
   for(const [from,to,tag] of [[prUrl,"index.html",null],["branches.html","branches.html",null],["branches.html?branch=main","branches.html",null],["release.html?tag=hotfix","release.html","hotfix"],["pr.html?create=1","index.html",null]]) {
     await page(from,option+":nth-child(3)");
-    await clickOn("#repoPick"); await clickOn(option+":nth-child(2)");
+    await clickOn("#repoButton"); await clickOn(option+":nth-child(2)");
     await repoIs("web-app");
     await waitForPage(to,option+":nth-child(3)");
     assert.deepEqual(await run("[repoContext.r,new URLSearchParams(location.search).get('tag'),new URLSearchParams(location.search).get('branch')]"),["web-app",tag,null]);

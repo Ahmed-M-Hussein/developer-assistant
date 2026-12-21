@@ -22,8 +22,10 @@ function providerApi() {
   const filePath = path => path.replace(/^\/+/,"").split("/").map(enc).join("/");
   async function request(path, method = "GET", body, raw = false) {
     if (!validRepo(owner,name,provider)) throw Error("Check the repository in Settings.");
-    const {reviewAuth:a} = await (globalThis.browser || chrome).storage.session.get("reviewAuth");
-    if (!a || a.kind !== provider || a.server !== server || !a.token)
+    // One token per provider, server and account, so switching connections keeps each token for the session.
+    const {reviewAuth} = await (globalThis.browser || chrome).storage.session.get("reviewAuth");
+    const a = [].concat(reviewAuth || []).find(x => x.kind === provider && x.server === server && (x.account || "") === (settings.account || ""));
+    if (!a?.token)
       throw Error("Open Settings and enter your access token for this browser session.");
     const url = new URL(base + path);
     if (url.protocol !== "https:" || url.origin !== new URL(base).origin || !url.pathname.startsWith(new URL(base).pathname.replace(/\/$/,"") + "/"))

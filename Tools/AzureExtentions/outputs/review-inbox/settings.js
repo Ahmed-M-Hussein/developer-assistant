@@ -13,10 +13,11 @@ function say(id, text, error = false) {
   status.classList.toggle("error",error);
 }
 const selectProvider = $("provider");
-selectProvider.value = settings.provider || "azure";
+let current = settings; // the active connection, updated on save so the form shows it without a reload
+selectProvider.value = current.provider || "azure";
 function connectionFields() {
   const kind = selectProvider.value, azure = kind === "azure", cloud = kind === "bitbucket";
-  const saved = kind === (settings.provider || "azure") ? settings : {};
+  const saved = kind === (current.provider || "azure") ? current : {};
   $("serverUrl").value = saved.server || ({github:"https://github.com",gitlab:"https://gitlab.com",bitbucket:"https://bitbucket.org"})[kind] || "";
   $("serverUrl").readOnly = cloud;
   $("defaultCollection").parentElement.hidden = !azure;
@@ -31,10 +32,54 @@ function connectionFields() {
   $("token").parentElement.hidden = azure;
   $("token").required = !azure;
   $("token").value = "";
+  $("connectionName").value = saved.name || "";
   $("authHint").textContent = azure ? "Sign in to Azure DevOps in this browser." :
     cloud ? "Use a scoped Bitbucket API token and your Atlassian email." :
     "Enter a personal access token for this HTTPS server. Grant only the repository access you need.";
 }
+// Session tokens, one per provider, server and account. An empty token removes that connection's token.
+async function setToken(c, token) {
+  const storage = (globalThis.browser || chrome).storage.session;
+  const same = x => x.kind === (c.provider || "azure") && x.server === c.server && (x.account || "") === (c.account || "");
+  const auths = [].concat((await storage.get("reviewAuth")).reviewAuth || []).filter(x => !same(x));
+  if (token) auths.push({kind:c.provider,server:c.server,token,account:c.account || ""});
+  await storage.set({reviewAuth:auths});
+}
+// Saved connections: switch to one, or remove it.
+function showConnections() {
+  const list = loadConnections(), active = connectionName(current);
+  $("savedConnections").replaceChildren(...list.map((c,i) => {
+    const row = element("li",null,"connrow"), on = connectionName(c) === active;
+    const use = element("button",on ? "Active" : "Switch",on ? "ghost" : "");
+    use.type = "button"; use.disabled = on;
+    use.onclick = () => { useConnection(c); location.replace("settings.html"); };
+    const remove = element("button","×","ghost removerow");
+    remove.type = "button";
+    remove.title = "Remove " + connectionName(c);
+    remove.setAttribute("aria-label",remove.title);
+    remove.onclick = async () => {
+      if (!confirm("Remove " + connectionName(c) + "?")) return;
+      list.splice(i,1);
+      localStorage.setItem(connectionsKey,JSON.stringify(list));
+      if (live && c.provider) await setToken(c,"");
+      if (on) {
+        if (list.length) useConnection(list[0]); else localStorage.removeItem(settingsKey);
+      }
+      location.replace("settings.html");
+    };
+    row.append(element("span",connectionName(c)),use,remove);
+    return row;
+  }));
+  $("savedConnections").parentElement.hidden = !list.length;
+  connectionPicker();
+}
+showConnections();
+$("newConnection").onclick = () => {
+  current = {};
+  connectionFields();
+  say("serverStatus","Fill in the new connection and save it.");
+  $("connectionName").focus();
+};
 connectionFields();
 selectProvider.onchange = connectionFields;
 $("serverUrl").oninput = () => { $("token").value = ""; };
@@ -49,18 +94,19 @@ $("serverForm").onsubmit = async event => {
     if (kind !== "azure" && (!validRepo(next.p,next.r,kind) || !$("token").value.trim())) throw Error("Check the namespace, repository and access token.");
     const origin = new URL(apiBase(kind,next.server)).origin;
     if (live && !await (globalThis.browser || chrome).permissions.request({origins:[origin+"/*"]})) throw Error("Access to " + origin + " was not granted.");
-    if (live) {
-      if (kind === "azure") await (globalThis.browser || chrome).storage.session.remove("reviewAuth");
-      else {
-        if ($("account").required) next.account = $("account").value.trim();
-        await (globalThis.browser || chrome).storage.session.set({reviewAuth:{kind,server:next.server,token:$("token").value.trim(),account:next.account || ""}});
-      }
-    }
+    if (kind !== "azure" && $("account").required) next.account = $("account").value.trim();
+    if ($("connectionName").value.trim()) next.name = $("connectionName").value.trim();
+    if (live && kind !== "azure") await setToken(next,$("token").value.trim());
     $("token").value = "";
-    localStorage.setItem(settingsKey,JSON.stringify(next));
-    localStorage.setItem("reviewDesk.repo",JSON.stringify({c:next.c,p:next.p,r:next.r}));
+    // Same name replaces that saved connection; a new name adds one.
+    const list = loadConnections(), at = list.findIndex(c => connectionName(c) === connectionName(next));
+    if (at < 0) list.push(next); else list[at] = next;
+    localStorage.setItem(connectionsKey,JSON.stringify(list));
+    useConnection(next);
+    current = next;
     navLinks(new URLSearchParams({c:next.c,p:next.p,r:next.r}));
-    say("serverStatus","Saved. Open Pull requests to start.");
+    showConnections();
+    say("serverStatus","Saved and switched to " + connectionName(next) + ". Open Pull requests to start.");
   } catch (error) {
     say("serverStatus",error.message,true);
   }

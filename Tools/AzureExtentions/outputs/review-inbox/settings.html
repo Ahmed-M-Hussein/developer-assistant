@@ -11,7 +11,7 @@
 <p class="lede">Connect to your Git provider and choose how pull requests are shown. Everything is saved in this browser only.</p></div>
 <div class="settingslayout">
 <nav class="settingsnav" aria-label="Settings sections">
-<a href="#connection"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span>Connection<small>Server and default repository</small></span></a>
+<a href="#connection"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span>Connection<small>Saved connections and switching</small></span></a>
 <a href="#tickets"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4zM4 15v4h16v-4"/></svg><span>Ticket links<small>Turn keys like AD-123 into links</small></span></a>
 <a href="#fields"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9"/></svg><span>Description fields<small>Show values from PR descriptions</small></span></a>
 <a href="#backup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-4-4 4 4 4-4M5 19h14"/></svg><span>Export and import<small>Move settings between browsers</small></span></a>
@@ -21,8 +21,10 @@
 <section class="setcard" id="connection" aria-labelledby="connectionTitle">
 <div class="setcardhead"><h2 id="connectionTitle">Repository connection</h2>
 <p id="authHint"></p></div>
+<div class="connlist"><h3>Saved connections</h3><ul id="savedConnections"></ul></div>
 <form id="serverForm">
 <div class="fieldgrid">
+<label class="wide"><span>Name</span><input id="connectionName" autocomplete="off" placeholder="Optional, for example Work GitHub"><small>Saving with a new name adds a connection; the same name updates it.</small></label>
 <label class="wide"><span>Provider</span><select id="provider">
 <option value="azure">Azure DevOps</option><option value="github">GitHub / GitHub Enterprise Server</option>
 <option value="gitlab">GitLab / GitLab Self-Managed</option><option value="bitbucket">Bitbucket Cloud</option>
@@ -34,7 +36,7 @@
 <label><span id="accountLabel">Account</span><input id="account" autocomplete="off"></label>
 <label class="wide"><span>Access token</span><input id="token" type="password" autocomplete="off"><small>Kept only for this browser session. Re-enter after restarting. Settings exports exclude tokens.</small></label>
 </div>
-<div class="setcardfoot"><p id="serverStatus" role="status"></p><button class="primary" type="submit">Save connection</button></div>
+<div class="setcardfoot"><p id="serverStatus" role="status"></p><button id="newConnection" class="ghost" type="button">New connection</button><button class="primary" type="submit">Save connection</button></div>
 </form></section>
 
 <section class="setcard" id="tickets" aria-labelledby="ticketsTitle">

@@ -166,11 +166,84 @@ function descriptionFacts(pr, insideLink, cls = "meta") {
   }
   return box;
 }
+// Saved connections. The active one is always a copy in settingsKey, so pages only ever read that.
+const connectionsKey = "reviewDesk.connections";
+function loadConnections() {
+  let list;
+  try { list = JSON.parse(localStorage.getItem(connectionsKey)); } catch {}
+  if (Array.isArray(list) && list.length) return list;
+  return settings.server ? [settings] : []; // a connection saved before this list existed
+}
+const connectionName = c => c.name || [providerNames[c.provider || "azure"],String(c.server || "").replace(/^https?:\/\//,""),c.p].filter(Boolean).join(" · ");
+function useConnection(c) {
+  localStorage.setItem(settingsKey,JSON.stringify(c));
+  localStorage.setItem("reviewDesk.repo",JSON.stringify({c:c.c,p:c.p,r:c.r}));
+}
+// Header menus: an icon button that opens a panel under it. The panel is an "auto" popover, so Escape,
+// a click outside or the button itself closes it. All menus sit together at the right of the bar.
+const icons = {
+  connection:"M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
+  repository:"M5 19V5a2 2 0 0 1 2-2h12v14H7a2 2 0 0 0-2 2zm0 0a2 2 0 0 0 2 2h12v-4M9 7h6",
+  chevron:"m7 10 5 5 5-5"
+};
+function svgIcon(name, cls = "") {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg","svg"), path = document.createElementNS(svg.namespaceURI,"path");
+  svg.setAttribute("viewBox","0 0 24 24"); svg.setAttribute("aria-hidden","true");
+  if (cls) svg.setAttribute("class",cls);
+  path.setAttribute("d",icons[name]);
+  svg.append(path);
+  return svg;
+}
+function headerMenu(id, icon, text, title, first = false) {
+  let slot = document.querySelector(".bar .barmenus");
+  if (!slot) { slot = element("div",null,"barmenus"); ($("mode") || $("themeToggle")).before(slot); }
+  const button = element("button",null,"barmenu"), panel = element("div",null,"barpanel");
+  button.type = "button"; button.id = id; button.title = title;
+  button.setAttribute("aria-label",title + ": " + text);
+  button.append(svgIcon(icon),element("span",text,"barlabel"),svgIcon("chevron","chev"));
+  panel.id = id + "Panel"; panel.popover = "auto";
+  panel.setAttribute("aria-label",title);
+  button.popoverTargetElement = panel;
+  panel.addEventListener("toggle",event => {
+    if (event.newState !== "open") return;
+    const box = button.getBoundingClientRect(), width = panel.offsetWidth;
+    panel.style.left = Math.max(8,Math.min(box.right - width,innerWidth - width - 8)) + "px";
+    panel.style.top = box.bottom + 6 + "px";
+  });
+  addEventListener("resize",() => panel.hidePopover());
+  const group = element("div",null,"barmenugroup");
+  group.append(button,panel);
+  if (first) slot.prepend(group); else slot.append(group);
+  return panel;
+}
+// Connection menu: switch to another saved connection (opens its pull requests) or manage them in Settings.
+function connectionPicker() {
+  $("connectionMenu")?.parentElement.remove();
+  const saved = loadConnections();
+  if (!document.querySelector(".topnav") || !saved.length) return;
+  const active = connectionName(JSON.parse(localStorage.getItem(settingsKey) || "{}"));
+  const panel = headerMenu("connectionMenu","connection",active || "Connection","Connection",true);
+  panel.append(element("h2","Connections"));
+  for (const c of saved) {
+    const option = element("button",connectionName(c),"option");
+    option.type = "button";
+    option.setAttribute("aria-current",String(connectionName(c) === active));
+    option.onclick = () => {
+      useConnection(c);
+      location.href = location.pathname.endsWith("/settings.html") ? "settings.html" : "index.html";
+    };
+    panel.append(option);
+  }
+  const manage = link("Manage connections","settings.html#connection");
+  manage.className = "option manage";
+  panel.append(element("hr"),manage);
+}
 const settingsNav = document.querySelector(".topnav");
 if (settingsNav) {
   const settingsLink = link("Settings",repoLink("settings.html"));
   if (location.pathname.endsWith("/settings.html")) settingsLink.setAttribute("aria-current","page");
   settingsNav.append(settingsLink);
+  connectionPicker();
 }
 // Text with each ticket key turned into a link. Inside another link (inbox rows) a nested <a> is invalid,
 // so the key becomes a span that opens the ticket on click or Enter.
@@ -395,22 +468,20 @@ function field(form, title, kind, initial = "") {
   label.append(input); form.append(label);
   return input;
 }
-// Header picker for any collection and repository the account can see. Choosing one opens `page` for it, with `keep` added to the URL.
+// Repository menu for any collection and repository the account can see. Choosing one opens `page` for it, with `keep` added to the URL.
 // The list is drawn here instead of with a datalist, so loading, empty and failed states are visible in it.
 function repositoryPicker(page, keep = () => ({})) {
-  const form = element("form",null,"repopicker");
+  const panel = headerMenu("repoButton","repository",repoContext.p + " / " + repoContext.r,"Repository");
+  const form = element("form",null,"repoform");
   form.id = "repoForm"; form.setAttribute("aria-label","Repository");
   const collections = element("select"); collections.id = "collectionPick"; collections.setAttribute("aria-label","Collection");
-  const input = element("input"); input.id = "repoPick"; input.autocomplete = "off"; input.spellcheck = false;
-  input.setAttribute("role","combobox"); input.setAttribute("aria-label","Repository"); input.setAttribute("aria-controls","repoList"); input.setAttribute("aria-expanded","false");
-  input.placeholder = repoContext.p + " / " + repoContext.r;
-  const menu = element("div",null,"branchMenu repoMenu"); menu.popover = "manual";
+  const input = element("input"); input.id = "repoPick"; input.autofocus = true; input.autocomplete = "off"; input.spellcheck = false;
+  input.setAttribute("aria-label","Find a repository"); input.setAttribute("aria-controls","repoList");
+  input.placeholder = "Find project / repository";
   const list = element("div"); list.id = "repoList"; list.setAttribute("role","listbox"); list.setAttribute("aria-label","Repositories");
   const note = element("p",null,"meta"); note.setAttribute("role","status");
-  menu.append(note,list);
-  const submit = element("button","Open","ghost"); submit.type = "submit";
-  form.append(collections,element("span","/","sep"),input,submit,menu);
-  $("mode").before(form);
+  form.append(collections,input);
+  panel.append(element("h2","Repositories"),form,note,list);
 
   const label = r => r.project + " / " + r.name;
   const query = () => input.value.trim().toLowerCase();
@@ -420,7 +491,7 @@ function repositoryPicker(page, keep = () => ({})) {
   function draw() {
     const found = matching();
     list.replaceChildren(...found.map(r => {
-      const option = element("button",label(r)); option.type = "button"; option.tabIndex = -1;
+      const option = element("button",label(r),"option"); option.type = "button"; option.tabIndex = -1;
       const current = collections.value === repoContext.c && r.project === repoContext.p && r.name === repoContext.r;
       option.setAttribute("role","option"); option.setAttribute("aria-selected",String(current));
       option.onclick = () => go(r);
@@ -430,19 +501,6 @@ function repositoryPicker(page, keep = () => ({})) {
     if (state === "loading") note.replaceChildren(loader("Loading repositories…"));
     else note.textContent = state === "failed" ? "Could not list repositories: " + problem + " Type “project / repository” and press Enter to open one." :
       choices.length ? "No repository matches “" + input.value.trim() + "”." : "The server returned no repositories for this account in " + collections.value + ".";
-  }
-  function open() {
-    if (!menu.matches(":popover-open")) menu.showPopover();
-    const box = input.getBoundingClientRect(), width = Math.min(Math.max(box.width,300),innerWidth - 16);
-    menu.style.width = width + "px";
-    menu.style.left = Math.max(8,Math.min(box.left,innerWidth - width - 8)) + "px";
-    menu.style.top = box.bottom + 4 + "px";
-    menu.style.maxHeight = Math.max(120,Math.min(420,innerHeight - box.bottom - 16)) + "px";
-    input.setAttribute("aria-expanded","true");
-  }
-  function close() {
-    if (menu.matches(":popover-open")) menu.hidePopover();
-    input.setAttribute("aria-expanded","false");
   }
   async function load() {
     const name = collections.value;
@@ -461,20 +519,15 @@ function repositoryPicker(page, keep = () => ({})) {
   load();
   api.collections().then(names => collections.append(...[...new Set(names)].filter(name => name !== repoContext.c).map(name => new Option(name)))).catch(() => {});
 
-  input.onfocus = input.onclick = open;
-  input.oninput = () => { draw(); open(); };
-  menu.onmousedown = event => event.preventDefault(); // Keep focus in the field, so clicking or scrolling the list does not close it.
-  form.addEventListener("focusout",event => { if (!form.contains(event.relatedTarget)) close(); });
-  addEventListener("resize",close);
-  form.addEventListener("keydown",event => {
+  input.oninput = draw;
+  panel.addEventListener("keydown",event => {
     if (event.target !== input && !list.contains(event.target)) return;
-    if (event.key === "Escape") { input.focus(); close(); }
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-    event.preventDefault(); open();
+    event.preventDefault();
     const options = [...list.children], index = options.indexOf(document.activeElement), down = event.key === "ArrowDown";
     (index < 0 ? options.at(down ? 0 : -1) : options[index + (down ? 1 : -1)] || input)?.focus();
   });
-  collections.onchange = () => { input.value = ""; input.placeholder = "project / repository"; load(); input.focus(); };
+  collections.onchange = () => { input.value = ""; load(); input.focus(); };
   form.onsubmit = event => {
     event.preventDefault();
     const found = matching(), exact = choices.find(r => label(r).toLowerCase() === query());
@@ -484,7 +537,7 @@ function repositoryPicker(page, keep = () => ({})) {
       const parts = input.value.split("/").map(v => v.trim()), name = parts.pop(), project = parts.join("/");
       if (external ? validRepo(project,name,provider) : project && name) return go({project,name});
     }
-    input.focus(); open();
+    input.focus();
   };
 }
 // Browsers filter datalist options by the field's value, so a prefilled field offers only its current branch.

@@ -26,7 +26,7 @@ for (const [provider,server,base] of [
   const {api,retargetPR} = vm.runInNewContext(source+"\n({api,retargetPR})",{
     document:{querySelector:()=>null},URL,URLSearchParams,AbortSignal,btoa,location:{protocol:"chrome-extension:",search:""},
     localStorage:{getItem:key=>key==="reviewDesk.settings"?JSON.stringify(settings):null,setItem(){}},
-    chrome:{storage:{session:{get:async()=>({reviewAuth:auth})}}},
+    chrome:{storage:{session:{get:async()=>({reviewAuth:[{kind:provider,server:"https://other.example",token:"wrong"},auth]})}}},
     fetch:async(url,options)=>{
       assert.equal(options.redirect,"error");
       assert.equal(options.credentials,"omit");
