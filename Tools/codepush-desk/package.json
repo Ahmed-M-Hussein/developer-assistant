@@ -1,6 +1,6 @@
 {
   "name": "codepush-desk",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Manage CodePush apps, deployments and releases on Codemagic or a self-hosted server.",
   "main": "main.js",
   "scripts": {

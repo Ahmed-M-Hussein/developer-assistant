@@ -1,6 +1,6 @@
 {
   "name": "year-overview",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A year of app releases from git history, plus team engineering analytics: changes, complexity, ownership, risk and developer stats.",
   "main": "main.js",
   "scripts": {
