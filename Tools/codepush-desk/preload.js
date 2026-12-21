@@ -7,3 +7,6 @@ contextBridge.exposeInMainWorld('api', {
     return r.data;
   },
 });
+
+// Only macOS draws window buttons inside the title bar, so only it needs room for them.
+window.addEventListener('DOMContentLoaded', () => document.documentElement.classList.add(`platform-${process.platform}`));

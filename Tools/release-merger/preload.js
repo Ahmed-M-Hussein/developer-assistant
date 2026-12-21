@@ -12,3 +12,6 @@ contextBridge.exposeInMainWorld('api', {
   onImport: (fn) => ipcRenderer.on('import', (_e, d) => fn(d)),
   onState: (fn) => ipcRenderer.on('state', (_e, s) => fn(s)),
 });
+
+// Only macOS draws window buttons inside the title bar, so only it needs room for them.
+window.addEventListener('DOMContentLoaded', () => document.documentElement.classList.add(`platform-${process.platform}`));

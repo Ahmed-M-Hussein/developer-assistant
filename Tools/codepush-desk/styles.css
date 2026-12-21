@@ -28,7 +28,8 @@ h1, .side-heading h2 { font-size: 14px; }
 .note { color: var(--muted); font-size: 13px; }
 code { font: 13px var(--mono); overflow-wrap: anywhere; }
 
-.titlebar { -webkit-app-region: drag; display: flex; align-items: center; flex: none; height: 48px; padding-left: 90px; border-bottom: 1px solid var(--line); background: var(--sidebar); }
+.titlebar { -webkit-app-region: drag; display: flex; align-items: center; flex: none; height: 48px; padding-left: 1.5rem; border-bottom: 1px solid var(--line); background: var(--sidebar); }
+.platform-darwin .titlebar { padding-left: 90px; }
 .workspace { display: grid; grid-template-columns: 240px minmax(0, 1fr); flex: 1; min-height: 0; }
 .sidebar { display: flex; flex-direction: column; gap: 8px; padding: 18px 14px; overflow: auto; background: var(--sidebar); border-right: 1px solid var(--line); }
 .sidebar .row button { flex: 1; }

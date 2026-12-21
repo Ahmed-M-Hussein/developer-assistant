@@ -98,10 +98,11 @@ svg { width: 1.125rem; height: 1.125rem; flex: none; fill: none; stroke: current
   flex: none;
   gap: .6875rem;
   min-height: 54px;
-  padding: .625rem 1.5rem .625rem 5.625rem;
+  padding: .625rem 1.5rem;
   border-bottom: 1px solid var(--line);
   background: var(--sidebar);
 }
+.platform-darwin .titlebar { padding-left: 5.625rem; }
 .app-icon {
   width: 1.75rem;
   height: 1.75rem;
