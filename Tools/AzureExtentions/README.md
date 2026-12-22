@@ -4,8 +4,8 @@ Review Desk brings Azure DevOps, GitHub, GitLab and Bitbucket into one browser e
 
 ## Install
 
-- **Chrome or Edge** — Extract [Review Desk for Chrome](downloads/Review-Desk-2.2.1.zip), enable Developer mode on the browser's Extensions page and select **Load unpacked**. Choose the folder containing `manifest.json`.
-- **Firefox 140 or later** — Download [Review Desk for Firefox](downloads/Review-Desk-2.2.1-Firefox.zip). Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and select the ZIP. This unsigned build lasts until Firefox restarts.
+- **Chrome or Edge** — Extract [Review Desk for Chrome](downloads/Review-Desk-2.3.0.zip), enable Developer mode on the browser's Extensions page and select **Load unpacked**. Choose the folder containing `manifest.json`.
+- **Firefox 140 or later** — Download [Review Desk for Firefox](downloads/Review-Desk-2.3.0-Firefox.zip). Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and select the ZIP. This unsigned build lasts until Firefox restarts.
 
 ## Connect a repository
 
@@ -36,6 +36,7 @@ The host enforces permissions, protected branches and merge rules. Confirm appro
 - GitLab supports approving and withdrawing approval. GitLab and Bitbucket Cloud support resolving threads where the provider permits it.
 - Bitbucket release labels are local to this browser. Bitbucket Data Center branch deletion and ancestry checks require the host. Branch list divergence counts are Azure-specific.
 - **Move all to branch** in the Releases view changes the target branch of the selected PRs, or of every open PR shown. Each PR is read back to confirm the change.
+- **Merge all to release** in the Releases view merges the selected PRs, or every PR shown, into the release branch you choose. PRs that are not ready are skipped. PRs that target another branch are moved first. They merge one at a time, source branches are kept, and failures are listed per PR.
 - Release checklist, local review marks, ticket patterns and saved searches remain available. Provider list responses may omit votes or checks. Open the PR for details.
 
 ## Build and verify
