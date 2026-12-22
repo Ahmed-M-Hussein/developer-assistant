@@ -63,7 +63,7 @@
           "position": 3,
           "item": {
             "@type": "SoftwareApplication",
-            "name": "Year Overview",
+            "name": "Insight Desk",
             "operatingSystem": "macOS, Windows, Linux",
             "applicationCategory": "DeveloperApplication",
             "description": "Summarizes a year of git history by release or month, with team analytics and PDF, JSON and CSV export.",
@@ -159,17 +159,36 @@
     .head a { color: var(--muted); font-size: .92rem; }
 
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 18px; margin: 0; padding: 0; list-style: none; }
-    .card { display: flex; flex-direction: column; height: 100%; padding: 28px; border: 1px solid var(--line); border-radius: 22px;
-      background: radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--violet) 9%, transparent), transparent 60%), var(--card); }
+    [data-tool="release-merger"] { --accent: #bba4ff; }
+    [data-tool="codepush-desk"] { --accent: #78baff; }
+    [data-tool="year-overview"] { --accent: #ff93b3; }
+    [data-tool="review-desk"] { --accent: #52deca; }
+    [data-tool="nitrohub"] { --accent: #ffb962; }
+    [data-theme="light"] [data-tool="release-merger"] { --accent: #5934bd; }
+    [data-theme="light"] [data-tool="codepush-desk"] { --accent: #135bb0; }
+    [data-theme="light"] [data-tool="year-overview"] { --accent: #aa2351; }
+    [data-theme="light"] [data-tool="review-desk"] { --accent: #006b61; }
+    [data-theme="light"] [data-tool="nitrohub"] { --accent: #914400; }
+
+    .card {
+      --line: color-mix(in srgb, var(--accent) 30%, var(--card));
+      --line-2: color-mix(in srgb, var(--accent) 38%, var(--card));
+      --dim: var(--muted);
+      display: flex; flex-direction: column; height: 100%; padding: 28px; border: 1px solid var(--line); border-radius: 22px;
+      background: radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 65%), color-mix(in srgb, var(--accent) 4%, var(--card)); }
     .card-head { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
-    .card-head img { width: 54px; height: 54px; filter: drop-shadow(0 8px 22px color-mix(in srgb, var(--violet) 35%, transparent)); }
+    .card-head img { width: 54px; height: 54px; filter: drop-shadow(0 8px 22px color-mix(in srgb, var(--accent) 35%, transparent)); }
     .card h3 { margin: 0; font-size: 1.3rem; letter-spacing: -.015em; }
     .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
-    .tag { padding: 1px 9px; border-radius: 999px; font-size: .74rem; color: var(--muted); border: 1px solid var(--line-2); }
+    .card .btn.primary { background: var(--accent); }
+    .card .btn:hover { border-color: var(--accent); }
+    .card :focus-visible { outline-color: var(--accent); }
+    .card .note a { color: var(--accent); }
+    .tag { padding: 1px 9px; border-radius: 999px; font-size: .74rem; color: var(--accent); border: 1px solid var(--line-2); }
     .card p { margin: 0 0 16px; color: var(--muted); }
     .card ul { margin: 0 0 24px; padding: 0; list-style: none; display: grid; gap: 7px; font-size: .94rem; }
     .card li { display: flex; gap: 9px; }
-    .card li svg { width: 18px; height: 18px; margin-top: 3px; color: var(--teal); flex: none; }
+    .card li svg { width: 18px; height: 18px; margin-top: 3px; color: var(--accent); flex: none; }
     .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; }
     .card p.note { margin: 14px 0 0; font-size: .8rem; color: var(--dim); }
 
@@ -211,12 +230,12 @@
       </div>
       <ul class="grid">
         <li>
-          <article class="card">
+          <article class="card" data-tool="release-merger">
             <div class="card-head">
               <img src="Tools/release-merger/build/icon.svg" alt="">
               <div>
                 <h3>Release Merger</h3>
-                <div class="tags"><span class="tag">macOS</span><span class="tag">Windows</span><span class="tag">Linux</span><span class="tag">v1.3.1</span></div>
+                <div class="tags"><span class="tag">macOS</span><span class="tag">Windows</span><span class="tag">Linux</span><span class="tag">v1.3.2</span></div>
               </div>
             </div>
             <p>Merge a queue of branches into a release branch in one run. It stops on the first conflict so you can resolve it, then picks up where it left off.</p>
@@ -226,20 +245,20 @@
               <li><svg><use href="#i-check"/></svg><span>Resolve conflicts in VS Code, or with Claude or OpenAI using your own API key</span></li>
             </ul>
             <div class="actions">
-              <a class="btn primary" href="https://github.com/Ahmed-M-Hussein/developer-assistant/releases/download/release-merger-v1.3.0/Release-Merger-1.3.0-darwin-arm64.zip"><svg class="i"><use href="#i-down"/></svg>Download for macOS</a>
-              <a class="btn" href="https://github.com/Ahmed-M-Hussein/developer-assistant/releases/download/release-merger-v1.3.1/Release-Merger-Windows-x64.zip"><svg class="i"><use href="#i-down"/></svg>Windows</a>
-              <a class="btn" href="https://github.com/Ahmed-M-Hussein/developer-assistant/releases/download/release-merger-v1.3.1/Release-Merger-Linux-x64.tar.gz"><svg class="i"><use href="#i-down"/></svg>Linux</a>
+              <a class="btn primary" href="https://github.com/Ahmed-M-Hussein/developer-assistant/releases/download/release-merger-v1.3.2/Release-Merger-1.3.2-darwin-arm64.zip"><svg class="i"><use href="#i-down"/></svg>Download for macOS</a>
+              <a class="btn" href="https://github.com/Ahmed-M-Hussein/developer-assistant/releases/download/release-merger-v1.3.2/Release-Merger-Windows-x64.zip"><svg class="i"><use href="#i-down"/></svg>Windows</a>
+              <a class="btn" href="https://github.com/Ahmed-M-Hussein/developer-assistant/releases/download/release-merger-v1.3.2/Release-Merger-Linux-x64.tar.gz"><svg class="i"><use href="#i-down"/></svg>Linux</a>
             </div>
-            <p class="note">macOS requires Apple Silicon and is signed and notarized (version 1.3.0). Windows and Linux require x64. On macOS and Windows, install NitroHub Agent 1.0.1 or later to copy your release branch and open Queue. Paste the branch into a workflow input and run it when ready. On macOS, unzip the download and drag Release Merger to Applications. <a href="https://github.com/Ahmed-M-Hussein/developer-assistant/releases/download/release-merger-v1.2.0/Release-Merger-1.2.0-darwin-arm64.zip">Older Mac download (1.2.0)</a> · <a href="https://github.com/Ahmed-M-Hussein/developer-assistant/releases/tag/release-merger-v1.3.1">Install steps</a></p>
+            <p class="note">macOS requires Apple Silicon and is signed and notarized (version 1.3.2). Windows and Linux require x64. On macOS and Windows, install NitroHub Agent 1.0.1 or later to copy your release branch and open Queue. Paste the branch into a workflow input and run it when ready. On macOS, unzip the download and drag Release Merger to Applications. <a href="https://github.com/Ahmed-M-Hussein/developer-assistant/releases/download/release-merger-v1.2.0/Release-Merger-1.2.0-darwin-arm64.zip">Older Mac download (1.2.0)</a> · <a href="https://github.com/Ahmed-M-Hussein/developer-assistant/releases/tag/release-merger-v1.3.2">Install steps</a></p>
           </article>
         </li>
         <li>
-          <article class="card">
+          <article class="card" data-tool="codepush-desk">
             <div class="card-head">
               <img src="Tools/codepush-desk/build/icon.svg" alt="">
               <div>
                 <h3>CodePush Desk</h3>
-                <div class="tags"><span class="tag">macOS</span><span class="tag">Windows</span><span class="tag">Linux</span><span class="tag">v1.0.1</span></div>
+                <div class="tags"><span class="tag">macOS</span><span class="tag">Windows</span><span class="tag">Linux</span><span class="tag">v1.0.2</span></div>
               </div>
             </div>
             <p>Manage CodePush over-the-air updates on Codemagic or your own server, without the command line.</p>
@@ -249,20 +268,20 @@
               <li><svg><use href="#i-check"/></svg><span>Control rollout, mandatory and disabled flags</span></li>
             </ul>
             <div class="actions">
-              <a class="btn primary" href="https://github.com/Ahmed-M-Hussein/developer-assistant/releases/download/codepush-desk-v1.0.0/CodePush-Desk-1.0.0-darwin-arm64.zip"><svg class="i"><use href="#i-down"/></svg>Download for macOS</a>
-              <a class="btn" href="https://github.com/Ahmed-M-Hussein/developer-assistant/releases/download/codepush-desk-v1.0.1/CodePush-Desk-Windows-x64.zip"><svg class="i"><use href="#i-down"/></svg>Windows</a>
-              <a class="btn" href="https://github.com/Ahmed-M-Hussein/developer-assistant/releases/download/codepush-desk-v1.0.1/CodePush-Desk-Linux-x64.tar.gz"><svg class="i"><use href="#i-down"/></svg>Linux</a>
+              <a class="btn primary" href="https://github.com/Ahmed-M-Hussein/developer-assistant/releases/download/codepush-desk-v1.0.2/CodePush-Desk-1.0.2-darwin-arm64.zip"><svg class="i"><use href="#i-down"/></svg>Download for macOS</a>
+              <a class="btn" href="https://github.com/Ahmed-M-Hussein/developer-assistant/releases/download/codepush-desk-v1.0.2/CodePush-Desk-Windows-x64.zip"><svg class="i"><use href="#i-down"/></svg>Windows</a>
+              <a class="btn" href="https://github.com/Ahmed-M-Hussein/developer-assistant/releases/download/codepush-desk-v1.0.2/CodePush-Desk-Linux-x64.tar.gz"><svg class="i"><use href="#i-down"/></svg>Linux</a>
             </div>
-            <p class="note">macOS requires Apple Silicon and is signed and notarized (version 1.0.0). Windows and Linux require x64. The Windows build is unsigned. Access keys are encrypted on your computer. <a href="https://github.com/Ahmed-M-Hussein/developer-assistant/tree/main/Tools/codepush-desk">Setup guide</a></p>
+            <p class="note">macOS requires Apple Silicon and is signed and notarized (version 1.0.2). Windows and Linux require x64. The Windows build is unsigned. Access keys are encrypted on your computer. <a href="https://github.com/Ahmed-M-Hussein/developer-assistant/tree/main/Tools/codepush-desk">Setup guide</a></p>
           </article>
         </li>
         <li>
-          <article class="card">
+          <article class="card" data-tool="year-overview">
             <div class="card-head">
               <img src="Tools/year-overview/build/icon.svg" alt="">
               <div>
-                <h3>Year Overview</h3>
-                <div class="tags"><span class="tag">macOS</span><span class="tag">Windows</span><span class="tag">Linux</span><span class="tag">v1.0.1</span></div>
+                <h3>Insight Desk</h3>
+                <div class="tags"><span class="tag">macOS</span><span class="tag">Windows</span><span class="tag">Linux</span><span class="tag">v1.1.0</span></div>
               </div>
             </div>
             <p>See a year of your git history, release by release or month by month: what shipped, how big each change was, and who built and merged it.</p>
@@ -273,20 +292,20 @@
               <li><svg><use href="#i-check"/></svg><span>Team analytics from git history: ownership, bus factor, hotspots, churn, an action center and review support, stored locally in SQLite</span></li>
             </ul>
             <div class="actions">
-              <a class="btn primary" href="https://github.com/Ahmed-M-Hussein/developer-assistant/releases/download/year-overview-v1.0.0/Year-Overview-1.0.0-darwin-arm64.zip"><svg class="i"><use href="#i-down"/></svg>Download for macOS</a>
-              <a class="btn" href="https://github.com/Ahmed-M-Hussein/developer-assistant/releases/download/year-overview-v1.0.1/Year-Overview-Windows-x64.zip"><svg class="i"><use href="#i-down"/></svg>Windows</a>
-              <a class="btn" href="https://github.com/Ahmed-M-Hussein/developer-assistant/releases/download/year-overview-v1.0.1/Year-Overview-Linux-x64.tar.gz"><svg class="i"><use href="#i-down"/></svg>Linux</a>
+              <a class="btn primary" href="https://github.com/Ahmed-M-Hussein/developer-assistant/releases/download/year-overview-v1.1.0/Insight-Desk-1.1.0-darwin-arm64.zip"><svg class="i"><use href="#i-down"/></svg>Download for macOS</a>
+              <a class="btn" href="https://github.com/Ahmed-M-Hussein/developer-assistant/releases/download/year-overview-v1.1.0/Insight-Desk-Windows-x64.zip"><svg class="i"><use href="#i-down"/></svg>Windows</a>
+              <a class="btn" href="https://github.com/Ahmed-M-Hussein/developer-assistant/releases/download/year-overview-v1.1.0/Insight-Desk-Linux-x64.tar.gz"><svg class="i"><use href="#i-down"/></svg>Linux</a>
             </div>
-            <p class="note">macOS requires Apple Silicon (version 1.0.0). Windows and Linux require x64. The Windows build is unsigned. <a href="https://github.com/Ahmed-M-Hussein/developer-assistant/releases/tag/year-overview-v1.0.1">Installation</a></p>
+            <p class="note">macOS requires Apple Silicon and is signed and notarized (version 1.1.0). Windows and Linux require x64. The Windows build is unsigned. <a href="https://github.com/Ahmed-M-Hussein/developer-assistant/releases/tag/year-overview-v1.1.0">Installation</a></p>
           </article>
         </li>
         <li>
-          <article class="card">
+          <article class="card" data-tool="review-desk">
             <div class="card-head">
               <img src="Tools/AzureExtentions/tools/distribution/icon.svg" alt="">
               <div>
                 <h3>Review Desk</h3>
-                <div class="tags"><span class="tag">Chrome</span><span class="tag">Firefox</span><span class="tag">v2.2.0</span></div>
+                <div class="tags"><span class="tag">Chrome</span><span class="tag">Firefox</span><span class="tag">v2.2.1</span></div>
               </div>
             </div>
             <p>Review pull requests across Azure DevOps, GitHub, GitLab and Bitbucket. Choose a cloud or self-hosted provider in Settings.</p>
@@ -296,14 +315,14 @@
               <li><svg><use href="#i-check"/></svg><span>Complete, abandon or retarget pull requests</span></li>
             </ul>
             <div class="actions">
-              <a class="btn primary" href="Tools/AzureExtentions/downloads/Review-Desk-2.2.0.zip"><svg class="i"><use href="#i-down"/></svg>Download for Chrome</a>
-              <a class="btn" href="Tools/AzureExtentions/downloads/Review-Desk-2.2.0-Firefox.zip"><svg class="i"><use href="#i-down"/></svg>Download for Firefox</a>
+              <a class="btn primary" href="Tools/AzureExtentions/downloads/Review-Desk-2.2.1.zip"><svg class="i"><use href="#i-down"/></svg>Download for Chrome</a>
+              <a class="btn" href="Tools/AzureExtentions/downloads/Review-Desk-2.2.1-Firefox.zip"><svg class="i"><use href="#i-down"/></svg>Download for Firefox</a>
             </div>
             <p class="note">Load the unpacked Chrome build in Chrome or Edge. Firefox supports temporary installation. <a href="https://github.com/Ahmed-M-Hussein/developer-assistant/tree/main/Tools/AzureExtentions">Setup and provider support</a></p>
           </article>
         </li>
         <li>
-          <article class="card">
+          <article class="card" data-tool="nitrohub">
             <div class="card-head">
               <img src="Tools/nitrohub/appIcon.png" alt="">
               <div>
