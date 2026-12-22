@@ -7,14 +7,14 @@
 <style>
 :root {
   color-scheme: light dark;
-  --bg: #15131b; --panel: #201d28; --raised: #2b2635; --line: #352f41; --text: #f3eef9; --muted: #bcb2ca; --soft: #a89db8;
-  --accent: #c3afff; --accent-soft: #302447; --up: #8ddcc0; --down: #ffadb6; --warn: #ffd090;
-  --simple: #6cc3a8; --medium: #e6b454; --complex: #e0707a; --prev: #6d6380;
+  --bg: #1b1317; --panel: #291e24; --raised: #372730; --line: #46313a; --text: #fcf1f5; --muted: #d4bac4; --soft: #bea2ae;
+  --accent: #ff93b3; --accent-soft: #4c2334; --up: #8ddcc0; --down: #ffadb6; --warn: #ffd090;
+  --simple: #6cc3a8; --medium: #e6b454; --complex: #e0707a; --prev: #80636d;
   --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; --mono: ui-monospace, 'SF Mono', Menlo, monospace;
 }
 @media (prefers-color-scheme: light) {
-  :root { --bg: #f8f6fb; --panel: #fff; --raised: #eee8f5; --line: #ded6e8; --text: #241a34; --muted: #5d506e; --soft: #655776;
-    --accent: #5b32a5; --accent-soft: #eae0fa; --up: #1f6b52; --down: #a3364a; --warn: #8a4a12; --prev: #c3b8d2; }
+  :root { --bg: #fcf6f8; --panel: #fff; --raised: #f6e8ee; --line: #e9d4dc; --text: #331b25; --muted: #704c5a; --soft: #795664;
+    --accent: #aa2351; --accent-soft: #fbe1ea; --up: #1f6b52; --down: #a3364a; --warn: #8a4a12; --prev: #d2b8c2; }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
@@ -94,7 +94,7 @@ input[type=checkbox] { accent-color: var(--accent); }
 td code { font: 12px var(--mono); color: var(--muted); }
 @media (max-width: 900px) { .cols-2 { grid-template-columns: 1fr; } }
 @media print {
-  :root { color-scheme: light; --bg: #fff; --panel: #fff; --raised: #f1edf6; --line: #ddd6e6; --text: #1d1528; --muted: #554a64; --soft: #6b6079; --accent: #5b32a5; --accent-soft: #eae0fa; --up: #1f6b52; --down: #a3364a; --warn: #8a4a12; --prev: #c3b8d2; }
+  :root { color-scheme: light; --bg: #fff; --panel: #fff; --raised: #f6edf1; --line: #e6d6dd; --text: #28151d; --muted: #70505d; --soft: #795f69; --accent: #aa2351; --accent-soft: #fbe1ea; --up: #1f6b52; --down: #a3364a; --warn: #8a4a12; --prev: #d2b8c2; }
   body { font-size: 11px; }
   main { padding: 0; gap: 18px; max-width: none; }
   .no-print, input[type=checkbox], .filters, .tabs { display: none !important; }

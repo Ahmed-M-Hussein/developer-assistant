@@ -1,38 +1,38 @@
 /* Presentation layer shared by the repository tools. All theme choices remain local. */
 :root {
-  --canvas:#f3f5f9; --bg:#fff; --bg-subtle:#f7f8fc; --bg-muted:#e9edf5;
-  --bg-hover:#f2f4fb; --bg-active:#eff1ff; --fg:#202637; --fg-muted:#515f75;
-  --fg-subtle:#606e82; --border:#cdd4e0; --border-muted:#e1e5ee;
-  --accent:#454fc4; --accent-muted:#eaecff; --focus:#455be0;
-  --nav:#182139; --nav-fg:#eef2ff; --nav-muted:#bdc9e0; --primary:#484bbd; --on-primary:#fff;
+  --canvas:#f1f7f6; --bg:#fff; --bg-subtle:#f6faf9; --bg-muted:#e5f0ed;
+  --bg-hover:#edf7f5; --bg-active:#d9f4ee; --fg:#172e2b; --fg-muted:#435f5b;
+  --fg-subtle:#526e69; --border:#c4d9d5; --border-muted:#dceae7;
+  --accent:#006b61; --accent-muted:#d9f4ee; --focus:#00796c;
+  --nav:#103632; --nav-fg:#edfffa; --nav-muted:#b7d9d3; --primary:#006b61; --on-primary:#fff;
   --panel-shadow:0 2px 6px rgba(35,48,82,.05); --radius:7px;
 }
 [data-theme=dark] {
-  --canvas:#12151d; --bg:#1a1f2a; --bg-subtle:#202633; --bg-muted:#2c3443;
-  --bg-hover:#252c3d; --bg-active:#292e48; --fg:#edf0f7; --fg-muted:#b3bdcf;
-  --fg-subtle:#a0abc0; --border:#414a5b; --border-muted:#313949;
-  --accent:#b6bcff; --accent-muted:#303550; --focus:#acb6ff;
-  --nav:#151a28; --nav-muted:#b6c1d7; --primary:#b6bcff; --on-primary:#191e39;
+  --canvas:#0e1919; --bg:#152322; --bg-subtle:#1b2c2b; --bg-muted:#263b39;
+  --bg-hover:#203634; --bg-active:#17433e; --fg:#ebf8f6; --fg-muted:#b3cfca;
+  --fg-subtle:#9bbab6; --border:#3c5753; --border-muted:#2b413f;
+  --accent:#52deca; --accent-muted:#1b4540; --focus:#52deca;
+  --nav:#0d2422; --nav-muted:#b2d1cc; --primary:#52deca; --on-primary:#092c28; --accent-fg:var(--on-primary);
   --panel-shadow:none;
 }
 html {background:var(--canvas)}
 .skip {position:fixed;left:12px;top:-90px;background:var(--bg);padding:10px 16px;z-index:100}
 .skip:focus {top:8px}
 :focus-visible {outline:3px solid var(--focus);outline-offset:2px}
-body>header {background:var(--nav);color:var(--nav-fg);border-color:#333d53}
+body>header {background:var(--nav);color:var(--nav-fg);border-color:#29504c}
 .bar,main,.prpage {max-width:1680px}
 .bar {height:56px;gap:clamp(8px,1.2vw,20px);padding-inline:clamp(16px,2.4vw,40px)}
 .brand {gap:10px;font-size:15px;letter-spacing:-.025em}
-.logomark {height:29px;width:29px;border-radius:8px;color:#fff;background:#5960cc;box-shadow:inset 0 0 0 1px #ffffff3b;font:700 21px/1 var(--mono)}
+.logomark {height:29px;width:29px;border-radius:8px;color:#fff;background:#00796c;box-shadow:inset 0 0 0 1px #ffffff3b;font:700 21px/1 var(--mono)}
 .topnav {gap:3px;align-items:center}
 .topnav a {height:34px;border:0;border-radius:6px;padding:0 12px;color:var(--nav-muted);font-weight:550}
-.topnav a:hover,.bar .ghost:hover {color:#fff;background:#2c3751}
-.topnav a[aria-current=page] {color:#fff;background:#33415d;box-shadow:inset 0 0 0 1px #53617a}
+.topnav a:hover,.bar .ghost:hover {color:#fff;background:#21514c}
+.topnav a[aria-current=page] {color:#fff;background:#24615a;box-shadow:inset 0 0 0 1px #50857e}
 .bar .barmenus {display:flex;align-items:center;gap:6px;min-width:0;margin-left:auto}
 .bar:has(.barmenus) #mode {margin-left:0}
 .barmenugroup {display:contents}
-.barmenu {display:inline-flex;align-items:center;gap:7px;height:34px;min-width:0;padding:0 9px 0 10px;border:1px solid #475268;border-radius:8px;font:inherit;font-size:13px;font-weight:550;line-height:1;cursor:pointer}
-.barmenu:hover,.barmenu:has(+:popover-open) {background:#2c3751;border-color:#66738f}
+.barmenu {display:inline-flex;align-items:center;gap:7px;height:34px;min-width:0;padding:0 9px 0 10px;border:1px solid #48716d;border-radius:8px;font:inherit;font-size:13px;font-weight:550;line-height:1;cursor:pointer}
+.barmenu:hover,.barmenu:has(+:popover-open) {background:#21514c;border-color:#69958e}
 .barmenu svg {width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .barmenu .chev {width:13px;height:13px;color:var(--nav-muted);transition:transform .15s}
 .barmenu:has(+:popover-open) .chev {transform:rotate(180deg)}
@@ -50,9 +50,9 @@ body>header {background:var(--nav);color:var(--nav-fg);border-color:#333d53}
 .repoform {display:grid;gap:6px;padding:0 4px 6px}
 .repoform :is(select,input) {width:100%;box-sizing:border-box}
 .barpanel p {margin:0;padding:8px 9px}
-.barmenu,.bar .iconbtn {background:#242e43;color:var(--nav-fg);border-color:#475268;color-scheme:dark}
+.barmenu,.bar .iconbtn {background:#183f3b;color:var(--nav-fg);border-color:#48716d;color-scheme:dark}
 .bar .ghost,.bar .sep {color:var(--nav-muted)}
-.bar #mode {color:var(--nav-fg);border-color:#475268;font:11px var(--mono);padding:5px 9px}
+.bar #mode {color:var(--nav-fg);border-color:#48716d;font:11px var(--mono);padding:5px 9px}
 main {padding:clamp(16px,2.2vw,34px) clamp(16px,2.4vw,40px) 52px}
 .heading {align-items:center;gap:10px;margin-bottom:22px}
 h1,.prpage h1 {font-size:clamp(24px,2.3vw,34px);line-height:1.15;letter-spacing:-.045em;font-weight:650}
@@ -60,7 +60,7 @@ h1,.prpage h1 {font-size:clamp(24px,2.3vw,34px);line-height:1.15;letter-spacing:
 #repoName {display:inline-block;vertical-align:middle;background:var(--bg);border:1px solid var(--border);padding:3px 8px;border-radius:5px;letter-spacing:0;font-size:12px;overflow-wrap:anywhere;max-width:100%}
 .primary,.submit,.action,.primary:hover,.submit:hover,.action:hover {background:var(--primary);color:var(--on-primary);border-color:transparent}
 .headactions .primary {padding:8px 15px;white-space:nowrap}
-#branchDialog {width:min(440px,calc(100% - 24px));padding:0;border:1px solid var(--border);border-radius:12px;background:var(--bg);color:var(--fg);box-shadow:0 18px 60px #0b122e38}
+#branchDialog {width:min(440px,calc(100% - 24px));padding:0;border:1px solid var(--border);border-radius:12px;background:var(--bg);color:var(--fg);box-shadow:0 18px 60px #08282338}
 #branchDialog::backdrop {background:rgb(10 19 42 / 45%)}
 #branchForm {display:grid;grid-template-columns:minmax(0,1fr);gap:16px;padding:22px}
 #branchTitle {font-size:21px;letter-spacing:-.03em}

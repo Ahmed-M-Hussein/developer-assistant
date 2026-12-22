@@ -4,8 +4,8 @@ Review Desk brings Azure DevOps, GitHub, GitLab and Bitbucket into one browser e
 
 ## Install
 
-- **Chrome or Edge** — Extract [Review Desk for Chrome](downloads/Review-Desk-2.2.0.zip), enable Developer mode on the browser's Extensions page and select **Load unpacked**. Choose the folder containing `manifest.json`.
-- **Firefox 140 or later** — Download [Review Desk for Firefox](downloads/Review-Desk-2.2.0-Firefox.zip). Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and select the ZIP. This unsigned build lasts until Firefox restarts.
+- **Chrome or Edge** — Extract [Review Desk for Chrome](downloads/Review-Desk-2.2.1.zip), enable Developer mode on the browser's Extensions page and select **Load unpacked**. Choose the folder containing `manifest.json`.
+- **Firefox 140 or later** — Download [Review Desk for Firefox](downloads/Review-Desk-2.2.1-Firefox.zip). Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and select the ZIP. This unsigned build lasts until Firefox restarts.
 
 ## Connect a repository
 

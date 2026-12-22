@@ -1,6 +1,6 @@
 # Team analytics: design
 
-Team analytics is the second area of the Year Overview app. It turns local git history from one or more repositories into a team lead's dashboard: activity, contributors, engineering practices, code ownership, collaboration, repository health, an action center, review preparation and reports.
+Team analytics is the second area of the Insight Desk app. It turns local git history from one or more repositories into a team lead's dashboard: activity, contributors, engineering practices, code ownership, collaboration, repository health, an action center, review preparation and reports.
 
 Git history is the only automated source. Everything the app shows is either measured from git, calculated from those measurements, estimated from patterns (for example, a commit's type from its message), or typed in by the manager. The app labels which is which, and it never turns git activity into a performance score.
 

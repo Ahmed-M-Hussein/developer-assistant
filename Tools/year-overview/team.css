@@ -1,12 +1,12 @@
 /* Team analytics. Builds on styles.css (same palette and controls as Year Overview). */
 :root[data-theme="dark"] {
-  color-scheme: dark; --canvas: #15131b; --sidebar: #1b1822; --surface: #201d28; --raised: #2b2635; --field: #17141e; --line: #352f41; --control-line: #554a64;
-  --text: #f3eef9; --muted: #bcb2ca; --secondary: #a89db8; --accent: #c3afff; --accent-strong: #d3c3ff; --on-accent: #23153f; --accent-soft: #302447;
+  color-scheme: dark; --canvas: #1b1317; --sidebar: #22181d; --surface: #291e24; --raised: #372730; --field: #1e1419; --line: #46313a; --control-line: #70505d;
+  --text: #fcf1f5; --muted: #d4bac4; --secondary: #bea2ae; --accent: #ff93b3; --accent-strong: #ffb7cd; --on-accent: #401529; --accent-soft: #4c2334;
   --ok: #8ddcc0; --ok-soft: #203b34; --warn: #ffd090; --warn-soft: #36271f; --error: #ffadb6; --error-soft: #3c2531;
 }
 :root[data-theme="light"] {
-  color-scheme: light; --canvas: #f8f6fb; --sidebar: #fcfafd; --surface: #fff; --raised: #eee8f5; --field: #fff; --line: #ded6e8; --control-line: #9d8caf;
-  --text: #241a34; --muted: #5d506e; --secondary: #655776; --accent: #5b32a5; --accent-strong: #482584; --on-accent: #fff; --accent-soft: #eae0fa;
+  color-scheme: light; --canvas: #fcf6f8; --sidebar: #fffafb; --surface: #fff; --raised: #f6e8ee; --field: #fff; --line: #e9d4dc; --control-line: #b08698;
+  --text: #331b25; --muted: #704c5a; --secondary: #795664; --accent: #aa2351; --accent-strong: #88183e; --on-accent: #fff; --accent-soft: #fbe1ea;
   --ok: #205e4a; --ok-soft: #e1f4ec; --warn: #794013; --warn-soft: #fff0de; --error: #983448; --error-soft: #fce9ed;
 }
 :root { --c1: #8b6fe0; --c2: #3fa58f; --c3: #e0a03c; --c4: #e0707a; --c5: #4c8fd6; --c6: #b06cc9; --c7: #7a8b99; --c8: #c9a227; }

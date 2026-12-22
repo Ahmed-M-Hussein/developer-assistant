@@ -1,4 +1,4 @@
-# Year Overview
+# Insight Desk
 
 Desktop app (Electron) that reads a year of git history and shows it as an animated year overview: changes, change complexity, and per-developer commits and lines. Count by release, or by everything that landed on the main branch.
 

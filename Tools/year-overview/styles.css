@@ -1,30 +1,30 @@
 :root {
   color-scheme: dark;
-  --canvas: #15131b;
-  --sidebar: #1b1822;
-  --surface: #201d28;
-  --raised: #2b2635;
-  --field: #17141e;
-  --line: #352f41;
-  --control-line: #554a64;
-  --text: #f3eef9;
-  --muted: #bcb2ca;
-  --secondary: #a89db8;
-  --accent: #c3afff;
-  --accent-strong: #d3c3ff;
-  --on-accent: #23153f;
-  --accent-soft: #302447;
+  --canvas: #1b1317;
+  --sidebar: #22181d;
+  --surface: #291e24;
+  --raised: #372730;
+  --field: #1e1419;
+  --line: #46313a;
+  --control-line: #70505d;
+  --text: #fcf1f5;
+  --muted: #d4bac4;
+  --secondary: #bea2ae;
+  --accent: #ff93b3;
+  --accent-strong: #ffb7cd;
+  --on-accent: #401529;
+  --accent-soft: #4c2334;
   --ok: #8ddcc0;
   --ok-soft: #203b34;
   --warn: #ffd090;
   --warn-soft: #36271f;
   --error: #ffadb6;
   --error-soft: #3c2531;
-  --shadow: 0 18px 60px #09061165;
-  --graph-bg: #20192f;
-  --graph-edge: #51406b;
-  --graph-line: #846ab4;
-  --graph-dot: #614c7c;
+  --shadow: 0 18px 60px #11060965;
+  --graph-bg: #311a24;
+  --graph-edge: #6b4051;
+  --graph-line: #b46a84;
+  --graph-dot: #7c4c61;
   --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --mono: ui-monospace, 'SF Mono', Menlo, monospace;
 }
@@ -32,31 +32,31 @@
 @media (prefers-color-scheme: light) {
   :root {
     color-scheme: light;
-    --canvas: #f8f6fb;
-    --sidebar: #fcfafd;
+    --canvas: #fcf6f8;
+    --sidebar: #fffafb;
     --surface: #fff;
-    --raised: #eee8f5;
+    --raised: #f6e8ee;
     --field: #fff;
-    --line: #ded6e8;
-    --control-line: #9d8caf;
-    --text: #241a34;
-    --muted: #5d506e;
-    --secondary: #655776;
-    --accent: #5b32a5;
-    --accent-strong: #482584;
+    --line: #e9d4dc;
+    --control-line: #b08698;
+    --text: #331b25;
+    --muted: #704c5a;
+    --secondary: #795664;
+    --accent: #aa2351;
+    --accent-strong: #88183e;
     --on-accent: #fff;
-    --accent-soft: #eae0fa;
+    --accent-soft: #fbe1ea;
     --ok: #205e4a;
     --ok-soft: #e1f4ec;
     --warn: #794013;
     --warn-soft: #fff0de;
     --error: #983448;
     --error-soft: #fce9ed;
-    --shadow: 0 18px 60px #35244d32;
-    --graph-bg: #efe7fa;
-    --graph-edge: #c8b6e0;
-    --graph-line: #8c6db5;
-    --graph-dot: #cab9e0;
+    --shadow: 0 18px 60px #4d243432;
+    --graph-bg: #fae7ee;
+    --graph-edge: #e0b6c5;
+    --graph-line: #b56d87;
+    --graph-dot: #e0b9cb;
   }
 }
 
@@ -110,8 +110,8 @@ svg { width: 1.125rem; height: 1.125rem; flex: none; fill: none; stroke: current
   place-items: center;
   flex: none;
   border-radius: .5rem;
-  color: #23153f;
-  background: linear-gradient(145deg, #d7c4ff, #a68aea);
+  color: #401529;
+  background: linear-gradient(145deg, #ffc4da, #ea8aaa);
 }
 .app-icon svg { width: 1.125rem; height: 1.125rem; stroke-width: 2; }
 .title-button { -webkit-app-region: no-drag; min-height: 2rem; padding: .25rem .625rem; }
@@ -265,7 +265,7 @@ button:disabled, input:disabled { opacity: .55; cursor: default; }
 }
 .dialog[open] { display: flex; flex-direction: column; }
 .dialog > form { display: flex; flex-direction: column; min-height: 0; }
-.dialog::backdrop { background: #10091fb0; }
+.dialog::backdrop { background: #200912b0; }
 .dialog-header { padding: 1.125rem 1.25rem .875rem; }
 .dialog-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: .625rem; }
 .dialog-header h2 { font-size: 1.375rem; }

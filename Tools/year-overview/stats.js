@@ -472,7 +472,7 @@ function renderOverview(template, result) {
   const data = JSON.stringify({ ...result.data, year, days, mode, main }).replace(/</g, '\\u003c');
   const name = settings.appName;
   const fill = {
-    TITLE: esc(`${name} ${year} Year Overview`), PERIOD: esc(`${name} · Jan 1 – ${day(lastDate)}, ${year}`), YEAR: year, RULES: rules, DATA: data,
+    TITLE: esc(`${name} ${year} Insight Desk`), PERIOD: esc(`${name} · Jan 1 – ${day(lastDate)}, ${year}`), YEAR: year, RULES: rules, DATA: data,
     HEADLINE: git ? 'A year of <em data-count="changes">0</em> changes' : 'A year of <em data-count="releases">0</em> releases',
     UNIT: git ? 'month' : 'release', UNIT_TITLE: git ? 'Month' : 'Release',
     SHIPPED: git ? `that landed in ${year}` : `shipped in a ${year} release`,

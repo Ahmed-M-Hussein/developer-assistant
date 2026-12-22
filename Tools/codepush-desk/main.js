@@ -75,7 +75,7 @@ app.whenReady().then(() => {
     minWidth: 720,
     minHeight: 480,
     titleBarStyle: 'hiddenInset',
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#15131b' : '#f8f6fb',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#101721' : '#f4f8fd',
     webPreferences: { preload: path.join(__dirname, 'preload.js') },
   });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));

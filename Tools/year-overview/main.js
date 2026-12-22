@@ -1,4 +1,4 @@
-// Year Overview: a year of releases from git history, shown as an animated overview.
+// Insight Desk: a year of releases from git history, shown as an animated overview.
 const { app, BrowserWindow, ipcMain, dialog, shell, nativeTheme } = require('electron');
 const fs = require('fs');
 const path = require('path');
@@ -7,6 +7,10 @@ const stats = require('./stats');
 
 // Apps launched from Finder get a minimal PATH; make sure git is found.
 if (process.platform !== 'win32') process.env.PATH = [process.env.PATH, '/usr/local/bin', '/opt/homebrew/bin', '/usr/bin'].join(':');
+
+// Existing installations keep their settings, analytics database and browser storage.
+const previousProfile = path.join(app.getPath('appData'), 'Year Overview');
+if (fs.existsSync(previousProfile)) app.setPath('userData', previousProfile);
 
 let win;
 let running = false;
@@ -146,7 +150,7 @@ app.whenReady().then(() => {
   const service = require('./analytics/service').createService({ userData: app.getPath('userData'), loadConfig, saveConfig, send, dialog, BrowserWindow, getWin: () => win });
   register(service.handlers);
   app.on('will-quit', () => service.close());
-  const windowBackground = () => (nativeTheme.shouldUseDarkColors ? '#15131b' : '#f8f6fb');
+  const windowBackground = () => (nativeTheme.shouldUseDarkColors ? '#1b1317' : '#fcf6f8');
   win = new BrowserWindow({
     width: 1280,
     height: 840,

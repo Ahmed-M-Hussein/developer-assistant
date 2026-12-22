@@ -4,8 +4,8 @@
 <style>
 /* Same palette and fonts as the dashboard (dashboard.html), so both views look like one app. */
 :root {
-  --bg: #f8f6fb; --panel: #ffffff; --ink: #241a34; --muted: #5d506e; --line: #ded6e8;
-  --accent: #5b32a5; --accent-soft: #eae0fa;
+  --bg: #fcf6f8; --panel: #ffffff; --ink: #331b25; --muted: #704c5a; --line: #e9d4dc;
+  --accent: #aa2351; --accent-soft: #fbe1ea;
   --simple: #6cc3a8; --medium: #e6b454; --complex: #e0707a;
   --display: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   --body: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
@@ -13,11 +13,11 @@
   --r: 12px;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --bg: #15131b; --panel: #201d28; --ink: #f3eef9; --muted: #bcb2ca; --line: #352f41;
-  --accent: #c3afff; --accent-soft: #302447; color-scheme: dark } }
+  --bg: #1b1317; --panel: #291e24; --ink: #fcf1f5; --muted: #d4bac4; --line: #46313a;
+  --accent: #ff93b3; --accent-soft: #4c2334; color-scheme: dark } }
 :root[data-theme="dark"] {
-  --bg: #15131b; --panel: #201d28; --ink: #f3eef9; --muted: #bcb2ca; --line: #352f41;
-  --accent: #c3afff; --accent-soft: #302447; color-scheme: dark }
+  --bg: #1b1317; --panel: #291e24; --ink: #fcf1f5; --muted: #d4bac4; --line: #46313a;
+  --accent: #ff93b3; --accent-soft: #4c2334; color-scheme: dark }
 body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.5; }
 .wrap { max-width: 1120px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 32px 64px; display: grid; gap: 72px; }
 h1, h2 { font-family: var(--display); text-wrap: balance; margin: 0; letter-spacing: -0.02em; }

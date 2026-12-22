@@ -87,9 +87,9 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': 
 function toHtml(r, meta) {
   const body = r.sections.map((s) => `<section><h2>${esc(s.title)}</h2>${s.text ? s.text.map((t) => `<p>${esc(t)}</p>`).join('') : ''}${s.table ? `<table><thead><tr>${s.table.cols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${s.table.rows.map((row) => `<tr>${row.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : ''}</section>`).join('');
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(r.title)}</title><style>
-body{font:11px/1.45 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#241a34;margin:0;padding:24px}h1{font-size:22px;margin:0 0 4px}h2{font-size:14px;margin:18px 0 6px;color:#5b32a5}
-.meta{color:#5d506e;margin-bottom:10px}.note{border:1px solid #ded6e8;background:#f8f6fb;border-radius:8px;padding:8px 10px;color:#5d506e}table{border-collapse:collapse;width:100%;margin-top:4px}
-th,td{border-bottom:1px solid #ded6e8;padding:4px 6px;text-align:left;vertical-align:top}th{font-size:9px;text-transform:uppercase;letter-spacing:.04em;color:#5d506e}tr{break-inside:avoid}p{margin:2px 0}section{break-inside:auto}
+body{font:11px/1.45 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#331b25;margin:0;padding:24px}h1{font-size:22px;margin:0 0 4px}h2{font-size:14px;margin:18px 0 6px;color:#aa2351}
+.meta{color:#704c5a;margin-bottom:10px}.note{border:1px solid #e9d4dc;background:#fcf6f8;border-radius:8px;padding:8px 10px;color:#704c5a}table{border-collapse:collapse;width:100%;margin-top:4px}
+th,td{border-bottom:1px solid #e9d4dc;padding:4px 6px;text-align:left;vertical-align:top}th{font-size:9px;text-transform:uppercase;letter-spacing:.04em;color:#704c5a}tr{break-inside:avoid}p{margin:2px 0}section{break-inside:auto}
 </style></head><body><h1>${esc(r.title)}</h1><p class="meta">${esc(meta.period)}${meta.prevPeriod ? ` · compared with ${esc(meta.prevPeriod)}` : ''} · filters: ${esc(meta.filters || 'none')} · generated ${esc(meta.generated)}${meta.demo ? ' · DEMO DATA, NOT REAL' : ''}</p>
 <p class="note">Counted from git history only. Estimated metrics (commit types, short-term churn, bus factor, risk) are indicators to ask about, not conclusions about people. Git cannot show business impact, delivery, review quality, test coverage or production defects.</p>${body}</body></html>`;
 }

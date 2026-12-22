@@ -1,4 +1,4 @@
-name: Package Year Overview
+name: Package Insight Desk
 on:
   workflow_dispatch:
   push:
@@ -34,16 +34,16 @@ jobs:
       - name: Package desktop app
         run: |
           platform=${{ matrix.platform }}
-          node_modules/.bin/electron-packager . "Year Overview" --platform="$platform" --arch=x64 --out=dist --ignore='^/(dist|build|reference|docs|test\.js|test-analytics\.js)($|/)'
-          cd "dist/Year Overview-$platform-x64"
+          node_modules/.bin/electron-packager . "Insight Desk" --platform="$platform" --arch=x64 --out=dist --ignore='^/(dist|build|reference|docs|test\.js|test-analytics\.js)($|/)'
+          cd "dist/Insight Desk-$platform-x64"
           case "$platform" in
-            win32) 7z a -tzip ../Year-Overview-Windows-x64.zip ./* ;;
-            linux) tar -czf ../Year-Overview-Linux-x64.tar.gz . ;;
+            win32) 7z a -tzip ../Insight-Desk-Windows-x64.zip ./* ;;
+            linux) tar -czf ../Insight-Desk-Linux-x64.tar.gz . ;;
           esac
       - uses: actions/upload-artifact@v4
         with:
-          name: Year-Overview-${{ matrix.platform }}
-          path: Tools/year-overview/dist/Year-Overview-*
+          name: Insight-Desk-${{ matrix.platform }}
+          path: Tools/year-overview/dist/Insight-Desk-*
           if-no-files-found: error
           compression-level: 0
   publish:
@@ -55,18 +55,18 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: Year-Overview-*
+          pattern: Insight-Desk-*
           merge-multiple: true
       - name: Verify and release Windows and Linux packages
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          win=Year-Overview-Windows-x64.zip
-          linux=Year-Overview-Linux-x64.tar.gz
+          win=Insight-Desk-Windows-x64.zip
+          linux=Insight-Desk-Linux-x64.tar.gz
           unzip -tq "$win"
           tar -tzf "$linux" >/dev/null
           sha256sum "$win" "$linux" > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Year Overview ${GITHUB_REF_NAME#year-overview-v}" \
-            --notes "Extract the archive and run Year Overview with Git on PATH. The Windows ZIP is unsigned. Signed Mac downloads remain on the [catalog](https://ahmed-m-hussein.github.io/developer-assistant/). See the [setup guide](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_REF_NAME/Tools/year-overview)." \
+            --title "Insight Desk ${GITHUB_REF_NAME#year-overview-v}" \
+            --notes "Extract the archive and run Insight Desk with Git on PATH. The Windows ZIP is unsigned. Signed Mac downloads remain on the [catalog](https://ahmed-m-hussein.github.io/developer-assistant/). See the [setup guide](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_REF_NAME/Tools/year-overview)." \
             "$win" "$linux" SHA256SUMS.txt

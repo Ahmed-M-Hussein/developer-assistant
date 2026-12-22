@@ -1,16 +1,16 @@
 {
   "name": "year-overview",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "A year of app releases from git history, plus team engineering analytics: changes, complexity, ownership, risk and developer stats.",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "test": "node test.js && node test-analytics.js",
-    "package": "npm install --workspaces=false --no-package-lock && electron-packager . \"Year Overview\" --platform=darwin --out=dist --overwrite --icon=build/icon.icns --app-bundle-id=local.year-overview --ignore=\"^/(dist|build|reference|docs|test\\.js|test-analytics\\.js)($|/)\" --osx-sign --osx-notarize.keychainProfile=release-merger"
+    "package": "npm install --workspaces=false --no-package-lock && electron-packager . \"Insight Desk\" --platform=darwin --out=dist --overwrite --icon=build/icon.icns --app-bundle-id=local.year-overview --ignore=\"^/(dist|build|reference|docs|test\\.js|test-analytics\\.js)($|/)\" --osx-sign --osx-notarize.keychainProfile=release-merger"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",
     "electron": "^45.7.0"
   },
-  "productName": "Year Overview"
+  "productName": "Insight Desk"
 }

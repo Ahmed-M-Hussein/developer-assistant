@@ -1,16 +1,16 @@
 :root {
   color-scheme: light dark;
-  --canvas: light-dark(#f8f6fb, #15131b);
-  --sidebar: light-dark(#fcfafd, #1b1822);
-  --surface: light-dark(#fff, #201d28);
-  --raised: light-dark(#eee8f5, #2b2635);
-  --line: light-dark(#ded6e8, #352f41);
-  --control-line: light-dark(#9d8caf, #554a64);
-  --text: light-dark(#241a34, #f3eef9);
-  --muted: light-dark(#5d506e, #bcb2ca);
-  --accent: light-dark(#5b32a5, #c3afff);
-  --on-accent: light-dark(#fff, #23153f);
-  --accent-soft: light-dark(#eae0fa, #302447);
+  --canvas: light-dark(#f4f8fd, #101721);
+  --sidebar: light-dark(#f9fbff, #141e2b);
+  --surface: light-dark(#fff, #192536);
+  --raised: light-dark(#e6effb, #223249);
+  --line: light-dark(#d2deee, #30435b);
+  --control-line: light-dark(#8099b6, #506987);
+  --text: light-dark(#152841, #edf5ff);
+  --muted: light-dark(#485e79, #b1c3da);
+  --accent: light-dark(#135bb0, #78baff);
+  --on-accent: light-dark(#fff, #092342);
+  --accent-soft: light-dark(#dcecff, #16365a);
   --ok: light-dark(#205e4a, #8ddcc0);
   --warn: light-dark(#794013, #ffd090);
   --error: light-dark(#983448, #ffadb6);
@@ -109,7 +109,7 @@ dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 .error { padding: 10px 12px; border-radius: 8px; background: var(--error-soft); color: var(--error); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 dialog { width: min(480px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--control-line); border-radius: 14px; background: var(--canvas); color: var(--text); }
-dialog::backdrop { background: #10091fb0; }
+dialog::backdrop { background: #071428b0; }
 form { display: grid; gap: 14px; padding: 20px; }
 form h2 { font-size: 20px; line-height: 1.25; overflow-wrap: anywhere; }
 #fields { display: grid; gap: 14px; }
