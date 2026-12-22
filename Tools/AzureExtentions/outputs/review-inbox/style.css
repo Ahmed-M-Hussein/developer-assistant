@@ -276,7 +276,7 @@ pre.code{margin:0;padding:12px;overflow:auto;max-height:65vh;border:1px solid va
 .releasehead{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin:12px 0 8px}
 .releasehead h2{font:600 18px var(--mono)}.releasehead .meta{margin:2px 0 0}
 .progress{height:8px;border-radius:4px;background:var(--bg-muted);overflow:hidden;margin-bottom:12px;display:flex}
-.progress::before{content:"";width:var(--done);background:var(--done)}.progress::after{content:"";width:var(--ready);background:var(--success)}
+.progress::before{content:"";width:var(--done);background:var(--accent)}.progress::after{content:"";width:var(--ready);background:var(--success)}
 .releasetable{width:100%;border-collapse:collapse}
 .releasetable th{text-align:left;font-size:12px;font-weight:600;color:var(--fg-muted);background:var(--bg-subtle);padding:8px 12px;border-bottom:1px solid var(--border)}
 .releasetable td{padding:10px 12px;border-bottom:1px solid var(--border-muted);vertical-align:top;font-size:13px}

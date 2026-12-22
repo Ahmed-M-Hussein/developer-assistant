@@ -297,9 +297,9 @@ function copyButton(text, label = "Copy") {
   const button = element("button",label,"small");
   button.type = "button";
   button.onclick = async () => {
-    try { await navigator.clipboard.writeText(text); button.textContent = "Copied"; }
-    catch { button.textContent = "Copy failed"; }
-    setTimeout(() => { button.textContent = label; },1500);
+    try { await navigator.clipboard.writeText(text); button.textContent = "Copied"; button.dataset.copied = "yes"; }
+    catch { button.textContent = "Copy failed"; button.dataset.copied = "no"; }
+    setTimeout(() => { button.textContent = label; delete button.dataset.copied; },1500);
   };
   return button;
 }
