@@ -356,6 +356,35 @@ try {
   await run("$('show').value='merged';$('show').oninput()");
   assert.equal(await run("$('moveAll').disabled"),true);
   console.log("Move all passed: missing branch, same target, completed skipped, server ignores change, selection, no open PRs.");
+  // Merge all: skips PRs that are not ready, moves then merges one at a time, and refuses unseen pushes.
+  await page("release.html?tag=hotfix","#rows .rowactions");
+  await settle("!$('refresh').classList.contains('busy')");
+  assert.equal(await run("$('mergeAll').disabled"),true); // Only a conflicting PR.
+  await run("sampleWrite(1838,p=>p.labels=[{name:'mergeall'}]);sampleWrite(1837,p=>p.labels=[{name:'mergeall'}]);sampleWrite(1840,p=>p.labels=[{name:'i18n'},{name:'mergeall'}])");
+  await page("release.html?tag=mergeall","#rows .rowactions");
+  await settle("!$('mergeAll').disabled");
+  const mergeTo=async name=>{await run("$('mergeAll').click();$('moveTarget').value="+JSON.stringify(name)+";$('moveForm').requestSubmit()");await settle("!$('moveDialog').open&&!$('mergeAll').classList.contains('busy')&&!$('refresh').classList.contains('busy')||!!$('moveError').textContent");};
+  await mergeTo("missing");
+  assert.match(await run("$('moveError').textContent"),/not found/);
+  assert.match(await run("$('moveMessage').textContent"),/#1838, #1840/);
+  assert.match(await run("$('moveWarning').textContent"),/#1837 \(waiting for review\)/);
+  await screen("release-merge");
+  await run("$('cancelMove').click()");
+  await run("sampleWrite(1840,p=>p.lastMergeSourceCommit={commitId:'c1iter'});let inFlight=0,maxInFlight=0;const mergeUpdate=api.update;api.update=async(...a)=>{maxInFlight=Math.max(maxInFlight,++inFlight);await new Promise(r=>setTimeout(r,20));try{return await mergeUpdate(...a)}finally{inFlight--}}");
+  await mergeTo("release/demo");
+  assert.match(await run("$('feedback').textContent"),/merging into release\/demo: 1 of 2.*Failed: #1840 \(A new push/);
+  assert.equal(await targetOf(1840),"develop"); // Refused before it was moved.
+  await settle("!$('mergeAll').disabled");
+  await run("sampleWrite(1838,p=>{p.status='active'})");
+  await run("$('refresh').click()");
+  await settle("!$('refresh').classList.contains('busy')&&!$('mergeAll').disabled");
+  await mergeTo("release/demo");
+  assert.match(await run("$('feedback').textContent"),/merging into release\/demo: 2 of 2/);
+  assert.equal(await run("maxInFlight"),1);
+  for(const id of [1838,1840]) assert.deepEqual(await run("api.pr("+id+").then(p=>[p.status,branch(p.targetRefName)])"),["completed","release/demo"]);
+  assert.equal(await run("api.pr(1837).then(p=>p.status)"),"active");
+  await run("resetSample()");
+  console.log("Merge all passed: not ready skipped, missing branch, new push refused, retarget and merge, one at a time.");
   await page("release.html?tag=hotfix","#rows .rowactions");
   await run("$('addPRs').click()");
   await waitForPage("index.html",".prsummary");

@@ -657,3 +657,16 @@ async function retargetPR(pr, name) {
   const latest = await api.pr(pr.pullRequestId);
   if (latest.targetRefName !== ref) throw Error("The server did not change the target. Your server may not support retargeting.");
 }
+// Complete a PR and wait for the server to finish the merge. Refuses commits pushed after `openedSource` was shown.
+// Returns the last PR state read, which is still active when the server has not finished.
+async function completePR(id, openedSource, completionOptions, onSubmitted = () => {}) {
+  const latest = await api.pr(id);
+  if (latest.status !== "active") throw Error("The PR is now " + latest.status + ". Reload.");
+  if (!latest.lastMergeSourceCommit?.commitId) throw Error("Source revision unavailable. Open the PR on the repository host.");
+  if (latest.lastMergeSourceCommit.commitId !== openedSource) throw Error("A new push arrived after you opened this page. Review the latest iteration and reload before completing.");
+  await api.update(id,{status:"completed",lastMergeSourceCommit:latest.lastMergeSourceCommit,completionOptions});
+  onSubmitted();
+  const final = await pollUntil(() => api.pr(id),p => p.status !== "active" || ["conflicts","failure","rejectedByPolicy"].includes(p.mergeStatus),live ? 15 : 1);
+  if (final.status === "active" && final.mergeStatus !== "succeeded" && final.mergeStatus !== "queued") throw Error("The merge did not complete: " + (final.mergeFailureMessage || final.mergeStatus) + ".");
+  return final;
+}

@@ -263,6 +263,15 @@ function updateMove() {
   const button = $("moveAll");
   button.textContent = picked.size ? "Move " + picked.size + " selected to branch…" : "Move all to branch…";
   button.disabled = button.classList.contains("busy") || !loadedTag || loadedTag !== tag() || !movablePRs().length;
+  const merge = $("mergeAll");
+  merge.textContent = picked.size ? "Merge " + picked.size + " selected to release…" : "Merge all to release…";
+  // Wait for the policy and conflict checks, so "all" is not a partly checked list.
+  merge.disabled = merge.classList.contains("busy") || $("refresh").classList.contains("busy") || !loadedTag || loadedTag !== tag() || !movablePRs().some(canMerge);
+}
+// Other hosts do not report every merge rule, so a PR with nothing known against it can be submitted; the host decides.
+function canMerge(pr) {
+  const [label,,group] = readiness(pr);
+  return group === "ready" || (external && label.startsWith("Verify on"));
 }
 
 function drawBulk() {
@@ -320,7 +329,7 @@ async function refresh() {
     },6);
     if (number === refreshNumber) $("feedback").textContent = (live ? "" : "Sample data · ") + "Updated at " + new Date().toLocaleTimeString() + "." + (failed.length ? " Could not check " + failed.map(([pr]) => "#" + pr.pullRequestId).join(", ") + "." : "");
   } catch (error) { if (number === refreshNumber) $("feedback").textContent = "Could not load the release: " + error.message; }
-  finally { if (number === refreshNumber) setBusy($("refresh"),false); }
+  finally { if (number === refreshNumber) { setBusy($("refresh"),false); updateMove(); } }
 }
 
 // Suggest existing tags, release-looking ones first.
@@ -333,12 +342,12 @@ async function loadTags() {
   try { fillTags([...await api.list("active"),...await api.list("completed")]); } catch {}
 }
 
-async function bulk(button, verb, perform, confirmText, ids = [...picked]) {
+async function bulk(button, verb, perform, confirmText, ids = [...picked], limit) {
   const byId = new Map(prs.map(pr => [pr.pullRequestId,pr]));
   if (confirmText && !confirm(confirmText.replaceAll("{n}",ids.length).replaceAll("{tag}",tag()))) return;
   setBusy(button,true);
   $("feedback").replaceChildren(loader(verb + " " + ids.length + " pull requests…"));
-  const failed = await runAll(ids,id => perform(byId.get(id)));
+  const failed = await runAll(ids,id => perform(byId.get(id)),limit);
   setBusy(button,false);
   picked.clear();
   await refresh();
@@ -357,28 +366,61 @@ $("autocomplete").onclick = () => bulk($("autocomplete"),"Setting auto-complete 
   await api.update(pr.pullRequestId,{autoCompleteSetBy:{id:me.id},completionOptions:{mergeStrategy:strategy,squashMerge:strategy === "squash",mergeCommitMessage:"Merged PR " + pr.pullRequestId + ": " + pr.title,deleteSourceBranch:false,transitionWorkItems:true}});
 },"Set auto-complete on {n} pull requests? Each one merges by itself once its reviews and checks pass. The source branches are kept.");
 $("untag").onclick = () => bulk($("untag"),"Removing from release",pr => api.removeLabel(pr.pullRequestId,tag()),"Remove the tag “{tag}” from {n} pull requests?");
-let moving = [];
-$("moveAll").onclick = async () => {
-  moving = movablePRs();
-  const n = moving.length, auto = moving.filter(pr => pr.autoCompleteSetBy).length;
-  if (!n) return;
+// Move and merge share one dialog: both need a list of PRs and an existing branch.
+let moving = [], merging = false;
+async function openMoveDialog(merge, list, message, warning) {
+  merging = merge;
+  moving = list;
   $("moveForm").reset();
   $("moveError").textContent = "";
-  $("moveMessage").textContent = "Changes the branch that " + (n === 1 ? "1 open PR merges" : n + " open PRs merge") + " into: " +
-    moving.map(pr => "#" + pr.pullRequestId).join(", ") + ". Source branches stay as they are. Completed PRs are not changed.";
-  $("moveWarning").hidden = !auto;
-  $("moveWarning").textContent = auto + (auto === 1 ? " PR has" : " PRs have") + " auto-complete on and may merge into the new branch as soon as its policies pass.";
+  $("moveTitle").textContent = merge ? "Merge to release" : "Move to branch";
+  $("moveLabel").textContent = merge ? "Release branch" : "New target branch";
+  $("submitMove").textContent = merge ? "Merge " + list.length + (list.length === 1 ? " PR" : " PRs") : "Move";
+  if (merge) $("moveTarget").value = branch(branchInput.value.trim());
+  $("moveMessage").textContent = message;
+  $("moveWarning").hidden = !warning;
+  $("moveWarning").textContent = warning;
   $("moveDialog").showModal();
   try { $("moveOptions").replaceChildren(...(await api.branches()).map(name => new Option(name))); }
   catch { $("moveTarget").placeholder = "Enter the exact branch name"; }
+}
+$("moveAll").onclick = () => {
+  const open = movablePRs();
+  const n = open.length, auto = open.filter(pr => pr.autoCompleteSetBy).length;
+  if (!n) return;
+  return openMoveDialog(false,open,"Changes the branch that " + (n === 1 ? "1 open PR merges" : n + " open PRs merge") + " into: " +
+    open.map(pr => "#" + pr.pullRequestId).join(", ") + ". Source branches stay as they are. Completed PRs are not changed.",
+    auto ? auto + (auto === 1 ? " PR has" : " PRs have") + " auto-complete on and may merge into the new branch as soon as its policies pass." : "");
 };
+$("mergeAll").onclick = () => {
+  const open = movablePRs(), ready = open.filter(canMerge), skipped = open.filter(pr => !canMerge(pr));
+  if (!ready.length) return;
+  return openMoveDialog(true,ready,"Merges into the release branch, one at a time: " + ready.map(pr => "#" + pr.pullRequestId).join(", ") +
+    ". PRs that target another branch are moved to this one first, and stay moved if the merge then fails. Source branches are kept.",
+    skipped.length ? "Skipped, not ready: " + skipped.map(pr => "#" + pr.pullRequestId + " (" + readiness(pr)[0].toLowerCase() + ")").join(", ") + "." : "");
+};
+async function mergePR(pr, name) {
+  const id = pr.pullRequestId, source = pr.lastMergeSourceCommit?.commitId;
+  let latest = await api.pr(id);
+  if (latest.status !== "active") throw Error("The PR is now " + latest.status + ".");
+  if (latest.lastMergeSourceCommit?.commitId !== source) throw Error("A new push arrived. Review it and refresh.");
+  if (branch(latest.targetRefName) !== name) await retargetPR(latest,name);
+  // The server rechecks mergeability after a target change and after each merge into the same branch.
+  const checking = ["queued","notSet",...(["github","gitlab"].includes(provider) ? ["unknown"] : [])];
+  latest = await pollUntil(() => api.pr(id),p => p.status !== "active" || !checking.includes(p.mergeStatus),live ? 5 : 1);
+  if (latest.status === "completed") return; // Auto-complete got there first.
+  if (latest.mergeStatus === "conflicts") throw Error("Conflicts with " + name + ".");
+  const strategy = mergeTypes(await api.policies(latest))[0][0];
+  const final = await completePR(id,source,{mergeStrategy:strategy,squashMerge:strategy === "squash",mergeCommitMessage:"Merged PR " + id + ": " + pr.title,deleteSourceBranch:false,transitionWorkItems:true});
+  if (final.status !== "completed") throw Error("Submitted, but the server has not finished. Refresh before trying again.");
+}
 $("cancelMove").onclick = () => $("moveDialog").close();
 $("moveTarget").oninput = () => { $("moveError").textContent = ""; };
 $("moveForm").onsubmit = async event => {
   event.preventDefault();
   const name = branch($("moveTarget").value.trim()), submit = $("submitMove");
   if (submit.disabled) return;
-  const list = moving.filter(pr => branch(pr.targetRefName) !== name);
+  const merge = merging, list = merge ? moving : moving.filter(pr => branch(pr.targetRefName) !== name);
   setBusy(submit,true);
   try {
     if (!name || !await api.branchTip(name)) throw Error("Branch “" + name + "” was not found. Check the spelling and case.");
@@ -387,7 +429,9 @@ $("moveForm").onsubmit = async event => {
   finally { setBusy(submit,false); }
   if (!$("moveDialog").open) return; // Cancelled while the branch was being checked.
   $("moveDialog").close();
-  await bulk($("moveAll"),"Moving to " + name + ":",pr => retargetPR(pr,name),"",list.map(pr => pr.pullRequestId));
+  // One at a time: each merge changes the branch the next PR merges into.
+  if (merge) await bulk($("mergeAll"),"Merging into " + name + ":",pr => mergePR(pr,name),"",list.map(pr => pr.pullRequestId),1);
+  else await bulk($("moveAll"),"Moving to " + name + ":",pr => retargetPR(pr,name),"",list.map(pr => pr.pullRequestId));
 };
 $("clear").onclick = () => { picked.clear(); draw(); };
 $("pickAll").onchange = () => {

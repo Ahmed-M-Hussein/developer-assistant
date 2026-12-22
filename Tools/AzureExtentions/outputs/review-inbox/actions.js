@@ -629,15 +629,8 @@ async function lifecycleView(pr) {
       await api.update(prId,{autoCompleteSetBy:{id:(await api.me()).id},completionOptions});
       return "Auto-complete set.";
     }
-    const latest = await api.pr(prId);
-    if (latest.status !== "active") throw Error("The PR is now " + latest.status + ". Reload.");
-    if (!latest.lastMergeSourceCommit?.commitId) throw Error("Source revision unavailable. Open the PR on the repository host.");
-    if (latest.lastMergeSourceCommit.commitId !== openedSource) throw Error("A new push arrived after you opened this page. Review the latest iteration and reload before completing.");
-    await api.update(prId,{status:"completed",lastMergeSourceCommit:latest.lastMergeSourceCommit,completionOptions});
-    status.replaceChildren(loader("Submitted. Waiting for the server to finish the merge…"));
-    const final = await pollUntil(() => api.pr(prId),p => p.status !== "active" || ["conflicts","failure","rejectedByPolicy"].includes(p.mergeStatus),live ? 15 : 1);
+    const final = await completePR(prId,openedSource,completionOptions,() => status.replaceChildren(loader("Submitted. Waiting for the server to finish the merge…")));
     if (final.status === "completed") return "Merged" + (final.lastMergeCommit?.commitId ? " as " + final.lastMergeCommit.commitId.slice(0,10) : "") + ". Find it in the Completed queue.";
-    if (final.status === "active" && final.mergeStatus !== "succeeded" && final.mergeStatus !== "queued") throw Error("The merge did not complete: " + (final.mergeFailureMessage || final.mergeStatus) + ".");
     return "Completion submitted but the server has not finished. Reload to see the final state before trying again.";
   });
   root.append(form);

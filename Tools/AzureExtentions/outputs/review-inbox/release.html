@@ -15,6 +15,7 @@
     <button id="copyBranches" type="button" disabled title="Copy the visible PRs’ source branches, one per line">Copy branches</button>
     <button id="toMerger" type="button" disabled title="Open the Release Merger app with the visible PRs’ source branches">Open in Release Merger</button>
     <button id="moveAll" type="button" disabled aria-haspopup="dialog" title="Change the target branch of the selected PRs, or of every open PR shown">Move all to branch…</button>
+    <button id="mergeAll" type="button" disabled aria-haspopup="dialog" title="Merge the selected PRs, or every PR shown, that are ready into the release branch">Merge all to release…</button>
     <button id="notes" type="button">Copy release notes</button>
     <a id="addPRs" class="ghostlink">+ Add PRs from inbox</a>
   </nav>
@@ -23,7 +24,7 @@
   <form id="moveForm" autocomplete="off">
     <h2 id="moveTitle">Move to branch</h2>
     <p id="moveMessage"></p>
-    <label>New target branch
+    <label><span id="moveLabel">New target branch</span>
       <input type="search" id="moveTarget" list="moveOptions" required autofocus placeholder="Search branches…" spellcheck="false" autocapitalize="off">
     </label>
     <datalist id="moveOptions"></datalist>
