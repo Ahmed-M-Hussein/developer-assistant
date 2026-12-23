@@ -1,7 +1,7 @@
 // Demo mode: synthetic commits shaped like stored rows. Clearly labelled in the app; never mixed with real data.
 function demoRows(end = new Date().toISOString().slice(0, 10), days = 540) {
   let seed = 42;
-  const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const rnd = () => ((seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff) / 2147483648);
   const pick = (a) => a[Math.floor(rnd() * a.length)];
   const people = [['Sara Haddad', 'sara@example.com', ['payments', 'checkout'], 1.4], ['Omar Nasser', 'omar@example.com', ['auth', 'profile'], 1.0], ['Lina Fares', 'lina@example.com', ['reporting', 'docs'], 0.8],
     ['Ahmed Saleh', 'ahmed@example.com', ['auth', 'payments', 'core'], 1.2], ['Maya Khalil', 'maya@example.com', ['core', 'ci'], 0.6], ['Yusuf Amin', 'yusuf@example.com', ['checkout', 'reporting'], 0.9]];

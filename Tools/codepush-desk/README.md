@@ -7,7 +7,7 @@ A small desktop app to manage CodePush over-the-air updates.
 Download it from the [tools catalog](https://ahmed-m-hussein.github.io/developer-assistant/).
 
 - **macOS** (Apple Silicon): extract the ZIP and move CodePush Desk to Applications. It is signed and notarized.
-- **Windows** (x64): extract the ZIP and run `CodePush Desk.exe`. The build is unsigned, so SmartScreen may ask for confirmation.
+- **Windows** (x64): extract the ZIP and run `CodePush Desk.exe`. The build is self-signed, so SmartScreen may ask for confirmation.
 - **Linux** (x64): extract the archive and run `CodePush Desk`. Saving a connection needs a keyring such as GNOME Keyring or KWallet.
 
 ## Providers

@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     tags: ['codepush-desk-v*']
-    paths: ['Tools/codepush-desk/**', 'test/codepush-desk.test.cjs', '.github/workflows/codepush-desk.yml']
+    paths: ['Tools/codepush-desk/**', 'test/codepush-desk.test.cjs', '.github/workflows/codepush-desk.yml', '.github/sign-windows.ps1']
 permissions:
   contents: read
 jobs:
@@ -37,7 +37,9 @@ jobs:
           node_modules/.bin/electron-packager . "CodePush Desk" --platform="$platform" --arch=x64 --out=dist --ignore='^/(dist|build)($|/)'
           cd "dist/CodePush Desk-$platform-x64"
           case "$platform" in
-            win32) 7z a -tzip ../CodePush-Desk-Windows-x64.zip ./* ;;
+            win32)
+              pwsh -NoProfile -File ../../../../.github/sign-windows.ps1 'CodePush Desk.exe'
+              7z a -tzip ../CodePush-Desk-Windows-x64.zip ./* ;;
             linux) tar -czf ../CodePush-Desk-Linux-x64.tar.gz . ;;
           esac
       - uses: actions/upload-artifact@v4
@@ -68,5 +70,5 @@ jobs:
           sha256sum "$win" "$linux" > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "CodePush Desk ${GITHUB_REF_NAME#codepush-desk-v}" \
-            --notes "Extract the archive and run CodePush Desk. The Windows ZIP is unsigned. See the [setup guide](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_REF_NAME/Tools/codepush-desk)." \
+            --notes "Extract the archive and run CodePush Desk. The Windows app is self-signed, so SmartScreen may ask for confirmation. See the [setup guide](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_REF_NAME/Tools/codepush-desk)." \
             "$win" "$linux" SHA256SUMS.txt

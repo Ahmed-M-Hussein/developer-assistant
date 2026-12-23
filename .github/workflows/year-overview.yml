@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     tags: ['year-overview-v*']
-    paths: ['Tools/year-overview/**', '.github/workflows/year-overview.yml']
+    paths: ['Tools/year-overview/**', '.github/workflows/year-overview.yml', '.github/sign-windows.ps1']
 permissions:
   contents: read
 jobs:
@@ -37,7 +37,9 @@ jobs:
           node_modules/.bin/electron-packager . "Insight Desk" --platform="$platform" --arch=x64 --out=dist --ignore='^/(dist|build|reference|docs|test\.js|test-analytics\.js)($|/)'
           cd "dist/Insight Desk-$platform-x64"
           case "$platform" in
-            win32) 7z a -tzip ../Insight-Desk-Windows-x64.zip ./* ;;
+            win32)
+              pwsh -NoProfile -File ../../../../.github/sign-windows.ps1 'Insight Desk.exe'
+              7z a -tzip ../Insight-Desk-Windows-x64.zip ./* ;;
             linux) tar -czf ../Insight-Desk-Linux-x64.tar.gz . ;;
           esac
       - uses: actions/upload-artifact@v4
@@ -68,5 +70,5 @@ jobs:
           sha256sum "$win" "$linux" > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "Insight Desk ${GITHUB_REF_NAME#year-overview-v}" \
-            --notes "Extract the archive and run Insight Desk with Git on PATH. The Windows ZIP is unsigned. Signed Mac downloads remain on the [catalog](https://ahmed-m-hussein.github.io/developer-assistant/). See the [setup guide](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_REF_NAME/Tools/year-overview)." \
+            --notes "Extract the archive and run Insight Desk with Git on PATH. The Windows app is self-signed, so SmartScreen may ask for confirmation. Signed Mac downloads remain on the [catalog](https://ahmed-m-hussein.github.io/developer-assistant/). See the [setup guide](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_REF_NAME/Tools/year-overview)." \
             "$win" "$linux" SHA256SUMS.txt

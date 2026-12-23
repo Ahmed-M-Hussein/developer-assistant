@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     tags: ['release-merger-v*']
-    paths: ['Tools/release-merger/**', '.github/workflows/release-merger.yml']
+    paths: ['Tools/release-merger/**', '.github/workflows/release-merger.yml', '.github/sign-windows.ps1']
 permissions:
   contents: read
 jobs:
@@ -42,7 +42,9 @@ jobs:
           node_modules/.bin/electron-packager . "Release Merger" --platform="$platform" --arch="$arch" --out=dist --ignore='^/(dist|build)($|/)' "${options[@]}"
           cd "dist/Release Merger-$platform-$arch"
           case "$platform" in
-            win32) 7z a -tzip ../Release-Merger-Windows-x64.zip ./* ;;
+            win32)
+              pwsh -NoProfile -File ../../../../.github/sign-windows.ps1 'Release Merger.exe'
+              7z a -tzip ../Release-Merger-Windows-x64.zip ./* ;;
             linux) tar -czf ../Release-Merger-Linux-x64.tar.gz . ;;
             darwin)
               codesign --force --deep --sign - 'Release Merger.app'
@@ -77,5 +79,5 @@ jobs:
           sha256sum "$win" "$linux" > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "Release Merger ${GITHUB_REF_NAME#release-merger-v}" \
-            --notes "Extract the archive and run Release Merger with Git on PATH. The Windows ZIP is unsigned. On Windows, install NitroHub Agent 1.0.1 or later to copy the release branch and open the agent queue in one click. Linux does not offer this shortcut. Signed Mac downloads remain on the [catalog](https://ahmed-m-hussein.github.io/developer-assistant/)." \
+            --notes "Extract the archive and run Release Merger with Git on PATH. The Windows app is self-signed, so SmartScreen may ask for confirmation. On Windows, install NitroHub Agent 1.0.1 or later to copy the release branch and open the agent queue in one click. Linux does not offer this shortcut. Signed Mac downloads remain on the [catalog](https://ahmed-m-hussein.github.io/developer-assistant/)." \
             "$win" "$linux" SHA256SUMS.txt
