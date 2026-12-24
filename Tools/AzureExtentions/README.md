@@ -4,8 +4,8 @@ Review Desk brings Azure DevOps, GitHub, GitLab and Bitbucket into one browser e
 
 ## Install
 
-- **Chrome or Edge** — Extract [Review Desk for Chrome](downloads/Review-Desk-2.3.0.zip), enable Developer mode on the browser's Extensions page and select **Load unpacked**. Choose the folder containing `manifest.json`.
-- **Firefox 140 or later** — Download [Review Desk for Firefox](downloads/Review-Desk-2.3.0-Firefox.zip). Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and select the ZIP. This unsigned build lasts until Firefox restarts.
+- **Chrome or Edge** — Extract [Review Desk for Chrome](downloads/Review-Desk-2.4.0.zip), enable Developer mode on the browser's Extensions page and select **Load unpacked**. Choose the folder containing `manifest.json`.
+- **Firefox 140 or later** — Download [Review Desk for Firefox](downloads/Review-Desk-2.4.0-Firefox.zip). Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and select the ZIP. This unsigned build lasts until Firefox restarts.
 
 ## Connect a repository
 
@@ -26,6 +26,8 @@ Tokens are held in extension session storage and excluded from exports. Re-enter
 ## Review a change
 
 Filter the inbox by author, reviewer, branch or status. Open a request to inspect files, leave comments, submit a review or check the build status. Use **Edit PR** for title, description and target branch. **Lifecycle** contains merge and close actions. GitLab merge requests appear as pull requests in this interface.
+
+Pull requests and branches are shown 50 to a page. Search, filters and sorting cover every page. Long completed and abandoned lists keep loading in the background, and the count says **so far** until every pull request is included.
 
 The host enforces permissions, protected branches and merge rules. Confirm approvals and required checks there before merging. The provider link opens the original request.
 

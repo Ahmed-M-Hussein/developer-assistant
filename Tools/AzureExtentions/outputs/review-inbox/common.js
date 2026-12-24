@@ -109,6 +109,42 @@ function setBusy(button, busy) {
   button.classList.toggle("busy",busy);
   button.setAttribute("aria-busy",String(busy));
 }
+// Page controls for a filtered list. Filters run on the whole list first; only the result is split into pages.
+const pageSize = 50;
+const pageCount = total => Math.max(1,Math.ceil(total / pageSize));
+const pageNumber = value => Math.max(1,Math.floor(Number(value)) || 1);
+function pageRange(page, total) {
+  return total > pageSize ? " · showing " + ((page - 1) * pageSize + 1) + "–" + Math.min(page * pageSize,total) : "";
+}
+function pager(nav, go) {
+  const button = (text, step) => {
+    const control = element("button",text);
+    control.type = "button";
+    control.onclick = () => go(Number(select.value) + step);
+    return control;
+  };
+  const select = element("select"), total = element("span"), label = element("label","Page ","inline");
+  const previous = button("Previous",-1), next = button("Next",1);
+  select.setAttribute("aria-label","Page");
+  select.onchange = () => go(Number(select.value));
+  label.append(select,total);
+  nav.replaceChildren(previous,label,next);
+  // Updated in place so the controls keep focus while more items load.
+  return (page, items) => {
+    const count = pageCount(items);
+    nav.hidden = count === 1;
+    if (select.options.length !== count) select.replaceChildren(...Array.from({length:count},(_,i) => new Option(i + 1)));
+    select.value = String(page);
+    total.textContent = " of " + count;
+    previous.disabled = page === 1;
+    next.disabled = page === count;
+  };
+}
+// After a page change, start reading from the top of the list.
+function showListTop(heading) {
+  heading.scrollIntoView({block:"start"});
+  heading.focus({preventScroll:true});
+}
 function mergeTypes(evaluations) {
   if (external) return [["noFastForward","Merge commit"],["squash","Squash"],...(provider === "github" ? [["rebase","Rebase"]] : [])];
   const all = [["noFastForward","Merge commit"],["squash","Squash"],["rebase","Rebase and fast-forward"],["rebaseMerge","Rebase with merge commit"]];

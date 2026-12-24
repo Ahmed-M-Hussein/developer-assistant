@@ -1,10 +1,12 @@
 "use strict";
 // Inbox page. All filter state lives in the URL so a reload, a saved search, or the back button restores it.
-const defaults = {status:"active",scope:"all",queue:"All",q:"",match:"any",sort:"new",saved:"",author:"",reviewer:"",source:"",target:"",from:"",to:"",label:"",wi:"",policy:"",sel:""};
+const defaults = {status:"active",scope:"all",queue:"All",q:"",match:"any",sort:"new",saved:"",author:"",reviewer:"",source:"",target:"",from:"",to:"",label:"",wi:"",policy:"",sel:"",page:"1"};
 const controls = {status:"status",scope:"scope",q:"query",match:"match",sort:"sort",author:"author",reviewer:"reviewer",source:"source",target:"target",from:"from",to:"to",label:"label",wi:"wi",policy:"policy"};
 const filterKeys = ["author","reviewer","source","target","from","to","label","wi","policy"];
-let state = {...defaults}, records = [], loaded = false, loadedStatus = null, me = null, myGroups = new Set(), restoredScroll = false;
+// complete: loading has finished. Until then, more pages are still arriving. truncated: it stopped early on an error.
+let state = {...defaults}, records = [], loaded = false, complete = false, truncated = false, loadedStatus = null, refreshRun = 0, me = null, myGroups = new Set(), restoredScroll = false;
 let savedPRs = new Set(readStore("saved",[]));
+let matches = [], currentId = null, filtersDrawn;
 const enriched = new Map(), enriching = new Set();
 const releaseTag = new URLSearchParams(location.search).get("releaseTag")?.trim();
 const inRelease = labels => releaseTag && labels?.some(label => label.name.toLowerCase() === releaseTag.toLowerCase());
@@ -54,7 +56,8 @@ function passesFilters(pr, ignoreEnriched) {
 // Work-item and check filters need one request per PR; fetch only for PRs that pass every other filter.
 // ponytail: six requests at a time with no persistent cache; add a TTL cache if large queues make this slow.
 async function enrich() {
-  if (!state.wi && !state.policy) return;
+  if (!complete || (!state.wi && !state.policy)) return;
+  const status = loadedStatus;
   const todo = records.filter(pr => !enriched.has(pr.pullRequestId) && !enriching.has(pr.pullRequestId) && passesFilters(pr,true));
   if (!todo.length) return;
   todo.forEach(pr => enriching.add(pr.pullRequestId));
@@ -63,6 +66,8 @@ async function enrich() {
   let failed = 0;
   await Promise.all(Array.from({length:6},async () => {
     for (let pr; (pr = queue.shift());) {
+      // Cleared filters or another queue: drop the requests that have not started.
+      if (status !== loadedStatus || (!state.wi && !state.policy)) { enriching.delete(pr.pullRequestId); continue; }
       try {
         const [items,evaluations] = await Promise.all([api.workItems(pr.pullRequestId),api.policies(pr)]);
         enriched.set(pr.pullRequestId,{workItems:items.map(w => Number(w.id)),policy:policySummary(evaluations)});
@@ -106,7 +111,9 @@ function drawDetail(pr) {
   panel.append(element("h3","Open"),links);
 }
 
-function draw() {
+const selectable = pr => !releaseTag || !(inRelease(pr.labels) || pr.status === "abandoned");
+// A partial draw follows newly loaded PRs. It leaves the rows alone when the visible page did not change.
+function draw(partial = false) {
   const active = state.status === "active";
   $("metrics").hidden = !active;
   $("metrics").replaceChildren(...groups.map(group => {
@@ -119,21 +126,29 @@ function draw() {
   }));
   const activeFilters = filterKeys.filter(key => state[key]).length;
   $("filterCount").textContent = activeFilters ? "(" + activeFilters + " active)" : "";
-  const matches = records.filter(pr => passesFilters(pr)).sort((a,b) => (state.sort === "old" ? 1 : -1) * (Date.parse(a.creationDate) - Date.parse(b.creationDate)));
-  const current = matches.find(pr => String(pr.pullRequestId) === state.sel) || matches[0];
-  if (loaded) state.sel = current ? String(current.pullRequestId) : "";
-  $("count").textContent = loaded ? matches.length + (matches.length === 1 ? " pull request" : " pull requests") + " · " + state.status : "Pull requests";
-  $("rows").replaceChildren(...matches.map(pr => {
+  const filters = JSON.stringify({...state,sel:"",page:""});
+  if (filtersDrawn !== undefined && filters !== filtersDrawn) state.page = "1";
+  filtersDrawn = filters;
+  matches = records.filter(pr => passesFilters(pr)).sort((a,b) => (state.sort === "old" ? 1 : -1) * (Date.parse(a.creationDate) - Date.parse(b.creationDate)));
+  const wanted = pageNumber(state.page), page = Math.min(wanted,pageCount(matches.length));
+  const shown = matches.slice((page - 1) * pageSize,page * pageSize);
+  const selected = shown.find(pr => String(pr.pullRequestId) === state.sel), current = selected || shown[0];
+  currentId = current?.pullRequestId;
+  // A page or selection from the URL may not have loaded yet. Keep it until everything has.
+  if (complete) state.page = String(page);
+  if (complete || (loaded && selected)) state.sel = current ? String(current.pullRequestId) : "";
+  $("count").textContent = loaded ? matches.length + (matches.length === 1 ? " pull request" : " pull requests") + (complete && !truncated ? "" : " so far") + " · " + state.status + pageRange(page,matches.length) : "Pull requests";
+  drawPager(page,matches.length);
+  if (releaseTag) for (const pr of records) if (!selectable(pr)) picked.delete(pr.pullRequestId);
+  if (partial && shown.length && shown.map(pr => pr.pullRequestId).join() === [...$("rows").querySelectorAll(".row")].map(row => row.dataset.id).join()) { drawBulk(); return; }
+  $("rows").replaceChildren(...shown.map(pr => {
     const row = element("div",null,"row");
     row.dataset.id = pr.pullRequestId;
     const pick = element("input",null,"pick");
     pick.type = "checkbox";
     pick.setAttribute("aria-label","Select PR #" + pr.pullRequestId);
     const included = inRelease(pr.labels);
-    if (releaseTag && (included || pr.status === "abandoned")) {
-      picked.delete(pr.pullRequestId);
-      pick.disabled = true;
-    } else pick.disabled = addingToRelease;
+    pick.disabled = !selectable(pr) || addingToRelease;
     pick.checked = picked.has(pr.pullRequestId);
     pick.onchange = () => { pick.checked ? picked.add(pr.pullRequestId) : picked.delete(pr.pullRequestId); drawBulk(); };
     row.append(pick);
@@ -169,13 +184,12 @@ function draw() {
   drawBulk();
   if (!matches.length) {
     const empty = element("p",null,"empty");
-    empty.append(loaded && !enriching.size ? "No matching pull requests." : loader(loaded ? "Checking work items and policies…" : "Loading pull requests…"));
+    empty.append(complete && !enriching.size ? "No matching pull requests." : loader(complete ? "Checking work items and policies…" : loaded ? "Searching older pull requests…" : "Loading pull requests…"));
     $("rows").append(empty);
   }
   drawDetail(current);
   writeState();
-  fillLists();
-  if (loaded && !restoredScroll) {
+  if (loaded && !restoredScroll && (complete || page === wanted)) {
     restoredScroll = true;
     const y = initialScroll;
     if (y) requestAnimationFrame(() => window.scrollTo(0,y));
@@ -183,6 +197,8 @@ function draw() {
   enrich();
 }
 function select(id, showDetail) {
+  const index = matches.findIndex(pr => String(pr.pullRequestId) === String(id));
+  if (index >= 0) state.page = String(Math.floor(index / pageSize) + 1);
   state.sel = String(id); draw();
   const row = $("rows").querySelector('[data-id="' + id + '"]');
   row?.scrollIntoView({block:"nearest"});
@@ -198,20 +214,35 @@ function fillLists() {
 
 async function refresh() {
   setBusy($("refresh"),true);
-  const status = state.status;
-  $("feedback").replaceChildren(loader("Loading " + status + " pull requests…"));
-  try {
-    const [list,user,groupIds] = await Promise.all([api.list(status),me ? me : api.me().catch(() => null),api.myGroups().catch(() => null)]);
-    if (status !== state.status) return; // a newer refresh owns the page
-    me = user;
-    if (groupIds) myGroups = groupIds;
+  const status = state.status, run = ++refreshRun, first = !loaded;
+  const superseded = () => run !== refreshRun; // a newer refresh owns the page
+  const show = list => {
     if (loadedStatus !== status) enriched.clear();
     records = list; loaded = true; loadedStatus = status;
+  };
+  $("feedback").replaceChildren(loader("Loading " + status + " pull requests…"));
+  try {
+    const identity = Promise.all([me ? me : api.me().catch(() => null),api.myGroups().catch(() => null)]).then(([user,groupIds]) => {
+      if (!superseded()) { me = user; if (groupIds) myGroups = groupIds; }
+      return groupIds;
+    });
+    // Closed queues can be long: show each part as it arrives. A repeat refresh keeps the full list until the new one is ready.
+    const progress = status === "active" ? undefined : list => {
+      if (superseded()) return false;
+      $("feedback").replaceChildren(loader("Loaded " + list.length + " " + status + " pull requests. Loading older ones…" + (first ? " Results will grow until this finishes." : "")));
+      if (first) { const start = !records.length; show(list); if (start) fillLists(); draw(true); }
+    };
+    const [list,groupIds] = await Promise.all([api.list(status,progress),identity]);
+    if (superseded()) return;
+    show(list); complete = true; truncated = false;
+    fillLists();
     $("feedback").textContent = (live ? "" : "Sample data · ") + "Updated at " + new Date().toLocaleTimeString() + "." + (!me && state.scope !== "all" ? " Your account could not be identified, so personal views are empty." : "") + (state.scope === "group" && !groupIds ? " Your group memberships could not be loaded." : "");
     draw();
   } catch (error) {
-    $("feedback").textContent = (loaded ? "Showing the previous refresh. " : "") + error.message;
-  } finally { setBusy($("refresh"),false); }
+    if (superseded()) return;
+    $("feedback").textContent = (complete && !truncated ? "Showing the previous refresh. " : loaded ? "Search and filters cover only the " + records.length + " pull requests loaded. Refresh to try again. " : "") + error.message;
+    if (loaded && !complete) { complete = truncated = true; fillLists(); draw(); }
+  } finally { if (!superseded()) setBusy($("refresh"),false); }
 }
 
 function drawSavedSearches() {
@@ -224,6 +255,8 @@ $("mode").textContent = live ? "Repository view" : "Sample data";
 $("repoLink").href = external ? repo : repo + "/pullrequests?_a=active";
 $("createLink").href = repoLink("pr.html",{create:1});
 $("releasesLink").href = repoLink("release.html");
+
+const drawPager = pager($("pager"),page => { state.page = String(page); state.sel = ""; draw(); showListTop($("count")); });
 
 // Multi-select and bulk tagging (for example, tag every PR going into a release).
 const picked = new Set();
@@ -248,6 +281,10 @@ function drawBulk() {
   $("pickedCount").textContent = picked.size + " selected";
   $("pickAll").checked = shown.length > 0 && shown.every(box => box.checked);
   $("pickAll").indeterminate = !$("pickAll").checked && shown.some(box => box.checked);
+  const all = matches.filter(selectable);
+  $("pickMatches").hidden = !complete || !$("pickAll").checked || all.length <= shown.length || all.every(pr => picked.has(pr.pullRequestId));
+  $("pickMatches").textContent = "Select all " + all.length + " matching";
+  $("pickMatches").disabled = addingToRelease;
   const tag = $("bulkTag").value.trim();
   $("bulkRelease").hidden = !tag;
   $("bulkRelease").href = repoLink("release.html",{tag});
@@ -260,7 +297,18 @@ $("pickAll").onchange = () => {
   }
   drawBulk();
 };
+$("pickMatches").onclick = () => { for (const pr of matches.filter(selectable)) picked.add(pr.pullRequestId); draw(); };
 $("bulkTag").oninput = drawBulk;
+// Show confirmed tag changes without reading the whole queue again.
+function updateLabels(ids, tag, add) {
+  const changed = new Set(ids), same = label => label.name.toLowerCase() === tag.toLowerCase();
+  for (const pr of records) {
+    if (!changed.has(pr.pullRequestId) || (add && pr.labels?.some(same))) continue;
+    pr.labels = add ? [...(pr.labels || []),{name:tag}] : (pr.labels || []).filter(label => !same(label));
+  }
+  fillLists();
+  draw();
+}
 $("bulkClear").onclick = () => { picked.clear(); draw(); };
 async function bulkTag(add) {
   const tag = $("bulkTag").value.trim();
@@ -271,7 +319,8 @@ async function bulkTag(add) {
   $("feedback").replaceChildren(loader((add ? "Adding “" : "Removing “") + tag + "” " + (add ? "to " : "from ") + ids.length + " pull requests…"));
   const failed = await runAll(ids,id => add ? api.addLabel(id,tag) : api.removeLabel(id,tag));
   setBusy(button,false);
-  await refresh();
+  const failedIds = new Set(failed.map(([id]) => id));
+  updateLabels(ids.filter(id => !failedIds.has(id)),tag,add);
   const done = ids.length - failed.length;
   $("feedback").textContent = (live ? "" : "Sample · ") + (add ? "Tagged " : "Untagged ") + done + " of " + ids.length + " pull requests" + (add ? " with “" : " from “") + tag + "”." +
     (failed.length ? " Failed: " + failed.map(([id,error]) => "#" + id + " (" + error.message + ")").join(", ") + "." : "");
@@ -297,10 +346,9 @@ async function addToRelease() {
     location.replace(repoLink("release.html",{tag:releaseTag}));
     return;
   }
-  await refresh();
   addingToRelease = false;
   setBusy($("bulkAdd"),false);
-  draw();
+  updateLabels(added,releaseTag,true);
   $("feedback").textContent = "Added " + (ids.length - failed.length) + " of " + ids.length + " PRs. Retry the selected PRs. " +
     failed.map(([id,error]) => "#" + id + " (" + error.message + ")").join(", ");
 }
@@ -327,7 +375,7 @@ readState();
 for (const [key,id] of Object.entries(controls)) {
   $(id).addEventListener(["status"].includes(key) ? "change" : "input",() => {
     state[key] = $(id).value;
-    if (key === "status") { state.queue = groups[0]; loaded = false; records = []; draw(); refresh(); } else draw();
+    if (key === "status") { state.queue = groups[0]; loaded = complete = truncated = false; records = []; draw(); refresh(); } else draw();
   });
 }
 $("saved").onclick = () => { state.saved = state.saved ? "" : "1"; $("saved").setAttribute("aria-pressed",String(!!state.saved)); draw(); };
@@ -337,7 +385,7 @@ $("saveSearch").onclick = () => {
   const name = prompt("Name this search");
   if (!name?.trim()) return;
   writeState();
-  const search = new URLSearchParams(location.search); search.delete("sel");
+  const search = new URLSearchParams(location.search); search.delete("sel"); search.delete("page");
   search.delete("releaseTag");
   const searches = readStore("searches",[]).filter(s => s.name !== name.trim());
   searches.push({name:name.trim(),query:search.size ? "?" + search : ""});
@@ -356,15 +404,14 @@ $("savedSearches").onchange = () => {
   const previousStatus = state.status;
   history.replaceState(null,"",location.pathname + option.value);
   readState();
-  if (state.status !== previousStatus) { loaded = false; records = []; refresh(); }
+  if (state.status !== previousStatus) { loaded = complete = truncated = false; records = []; refresh(); }
   draw();
 };
 document.addEventListener("keydown",event => {
   if (event.target.closest("input,textarea,select") || event.altKey || event.ctrlKey || event.metaKey || !["j","k"].includes(event.key)) return;
-  const ids = [...$("rows").querySelectorAll(".row")].map(row => row.dataset.id);
-  if (!ids.length) return;
-  const index = ids.indexOf(state.sel) + (event.key === "j" ? 1 : -1);
-  select(ids[Math.max(0,Math.min(ids.length - 1,index))]);
+  if (!matches.length) return;
+  const index = matches.findIndex(pr => pr.pullRequestId === currentId) + (event.key === "j" ? 1 : -1);
+  select(matches[Math.max(0,Math.min(matches.length - 1,index))].pullRequestId);
 });
 addEventListener("pagehide",() => sessionStorage.setItem("reviewDesk.inboxScroll." + location.search,String(scrollY)));
 drawSavedSearches();

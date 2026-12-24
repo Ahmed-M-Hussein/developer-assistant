@@ -93,9 +93,18 @@ function fixtures() {
       window.sessionStorage?.setItem("fixture.branches",JSON.stringify([...branches]));
       return Response.json({value:[{name,success:true}]});
     }
+    if(options.method==="POST" && /\/pullrequests\/\d+\/labels$/.test(p)) return Response.json({name:JSON.parse(options.body).name});
     if(options.method!=="GET") throw Error("Unexpected write to fixture");
     if(p.endsWith("/connectionData")) return Response.json({authenticatedUser:user});
     if(p.endsWith("/pullrequests/42")) return Response.json(pr);
+    if(p.endsWith("/pullrequests") && q.get("searchCriteria.status")==="completed") {
+      // A closed queue longer than the old 1000 limit. Each request after the first waits until the test allows it.
+      const skip=Number(q.get("$skip"));
+      while(skip && window.holdHistory) await new Promise(r=>setTimeout(r,20));
+      if(skip===200 && window.failHistory) return Response.json({message:"History unavailable"},{status:500});
+      return Response.json({value:Array.from({length:Math.max(0,Math.min(100,1130-skip))},(_,i)=>({...pr,pullRequestId:5000-skip-i,status:"completed",
+        title:skip+i===1129?"Oldest needle":"Completed work",labels:[],creationDate:new Date(Date.UTC(2025,0,1)-(skip+i)*36e5).toISOString()}))});
+    }
     if(p.endsWith("/pullrequests")) return Response.json({value:q.get("searchCriteria.status")==="active"?[pr]:[]});
     if(p.endsWith("/stats/branches")) return Response.json({value:[...branches].map(name => ({name,isBaseVersion:name === "main",
       aheadCount:name === "main" ? 0 : 2,behindCount:0,commit:{commitId:tip,comment:"Demo commit",author:{name:"Reviewer"}}}))});
@@ -104,7 +113,7 @@ function fixtures() {
     return Response.json({value:[]});
   };
 }
-const timer=setTimeout(()=>{chrome.kill();process.exit(2)},30000);
+const timer=setTimeout(()=>{chrome.kill();process.exit(2)},50000);
 try {
   const {id}=await send("Extensions.loadUnpacked",{path:extension});
   const {targetId}=await send("Target.createTarget",{url:"about:blank"});
@@ -180,6 +189,71 @@ try {
   assert.match(await run("document.querySelector('#moveDialog[open] #moveMessage').textContent"),/1 open PR merges into: #42/);
   await run("document.querySelector('#cancelMove').click()");
   assert.deepEqual(errors,[]);
+  // Pages of 50, with search and filters over the whole list.
+  const ready=async (expression,message)=>{
+    for(let i=0;i<100;i++){ if(await run(expression)) return; await pause(50); }
+    throw Error((message || expression)+": "+await run("document.querySelector('#count').textContent+' | '+document.querySelector('#feedback').textContent"));
+  };
+  const count="document.querySelector('#count').textContent", rowCount="document.querySelectorAll('#rows .row').length";
+  const type=(id,value)=>run(`(()=>{const e=document.getElementById(${JSON.stringify(id)});e.value=${JSON.stringify(value)};e.dispatchEvent(new Event("input"))})()`);
+  const step=label=>run(`Array.from(document.querySelectorAll("#pager button")).find(b=>b.textContent===${JSON.stringify(label)}).click()`);
+  await page("index.html",".prsummary");
+  assert.equal(await run("document.querySelector('#pager').hidden"),true);
+  await run("window.holdHistory=true;document.querySelector('#status').value='completed';document.querySelector('#status').dispatchEvent(new Event('change'))");
+  await ready(count+".startsWith('100 pull requests so far')");
+  assert.equal(await run(rowCount),50);
+  await type("query","needle");
+  assert.match(await run("document.querySelector('#rows').textContent"),/Searching older/);
+  await run("window.holdHistory=false");
+  await ready(count+"==='1 pull request · completed'");
+  assert.match(await run("document.querySelector('#rows').textContent"),/Oldest needle/);
+  await type("query","");
+  assert.equal(await run(count),"1130 pull requests · completed · showing 1–50");
+  await step("Next");
+  assert.equal(await run(count),"1130 pull requests · completed · showing 51–100");
+  assert.equal(await run("document.activeElement.id+document.querySelector('#rows .row').dataset.id"),"count4950");
+  // Keyboard navigation crosses the page edge.
+  await step("Previous");
+  await run("document.querySelector('#rows .row:last-child .manage').click()");
+  await run("document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'j',bubbles:true}))");
+  assert.match(await run("location.search"),/page=2/);
+  // Selections stay across pages, and one button takes every match.
+  await run("document.querySelector('#pickAll').click()");
+  assert.equal(await run("document.querySelector('#pickedCount').textContent"),"50 selected");
+  await type("query","needle"); await type("query","");
+  assert.doesNotMatch(await run("location.search"),/page=/);
+  assert.equal(await run("document.querySelector('#pickedCount').textContent"),"50 selected");
+  await run("document.querySelector('#pickAll').click();document.querySelector('#pickMatches').click()");
+  assert.equal(await run("document.querySelector('#pickedCount').textContent"),"1130 selected");
+  await run("document.querySelector('#bulkClear').click()");
+  // Tagging updates the rows without another read of the queue.
+  await run("document.querySelector('.pick').click();document.querySelector('#bulkTag').value='paged';document.querySelector('#bulkAdd').click()");
+  await ready("/Tagged 1 of 1/.test(document.querySelector('#feedback').textContent)");
+  await type("label","paged");
+  assert.equal(await run(rowCount),1);
+  // A page in the URL is restored once that part has loaded.
+  await page("index.html?status=completed&page=23",".prsummary");
+  await ready(count+"==='1130 pull requests · completed · showing 1101–1130'");
+  assert.equal(await run(rowCount),30);
+  // If the history stops part way, the page says the results are partial.
+  await run("window.failHistory=true;document.querySelector('#status').value='active';document.querySelector('#status').dispatchEvent(new Event('change'));document.querySelector('#status').value='completed';document.querySelector('#status').dispatchEvent(new Event('change'))");
+  await ready("/cover only the 200 pull requests loaded.*History unavailable/.test(document.querySelector('#feedback').textContent)");
+  assert.match(await run(count),/^200 pull requests so far/);
+  await run("sessionStorage.setItem('fixture.branches',JSON.stringify(['main','feature/demo',...Array.from({length:118},(_,i)=>'topic/'+String(i).padStart(3,'0'))]))");
+  await page("branches.html?sort=name",".branchrow");
+  assert.equal(await run(rowCount),50);
+  await run("document.querySelector('#pager select').value='3';document.querySelector('#pager select').dispatchEvent(new Event('change'))");
+  assert.match(await run(count),/^120 branches .* showing 101–120$/);
+  assert.match(await run("document.querySelector('.branchrow a').href+location.search"),/page=3.*page=3/);
+  await page("branches.html?sort=name&page=3",".branchrow");
+  assert.equal(await run(rowCount),20);
+  await type("query","topic/001");
+  assert.match(await run(count+"+document.querySelector('#rows').textContent"),/^1 branch .*topic\/001/);
+  assert.equal(await run("document.querySelector('#pager').hidden"),true);
+  await type("query",""); await run("document.querySelector('#show').value='pr';document.querySelector('#show').dispatchEvent(new Event('input'))");
+  assert.equal(await run(rowCount),1);
+  assert.deepEqual(errors,[]);
+  console.log("Paging passed: whole-list search and filters, history past 1000, selection, keyboard, restored page, failed history, branches.");
   for (const kind of ["github","gitlab","bitbucket","datacenter"]) {
     await page("settings.html","#provider");
     await run(`(()=>{

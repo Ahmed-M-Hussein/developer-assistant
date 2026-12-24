@@ -100,3 +100,28 @@ test("Azure repository list falls back to the current project when the collectio
   await assert.rejects(run(false).repositories("Main"),/no collection access/);
   await assert.rejects(run(true).repositories("Other"),/no collection access/);
 });
+
+for (const provider of ["azure","github"]) test(provider+" reads the whole closed queue in parts, past 1000 PRs, and can stop early",async () => {
+  const total = 1250, azure = provider === "azure";
+  const saved = {provider,server:azure?"https://azure.example.test":"https://github.com",c:"Main",p:"team",r:"app"};
+  let requests = 0;
+  const api = vm.runInNewContext(source+"\napi",{
+    URL,URLSearchParams,AbortSignal,structuredClone,document:{querySelector:()=>null},location:{protocol:"chrome-extension:",search:""},
+    localStorage:{getItem:key=>key==="reviewDesk.settings"?JSON.stringify(saved):null,setItem(){}},
+    chrome:{storage:{session:{get:async()=>({reviewAuth:[{kind:provider,server:saved.server,token:"fixture"}]})}}},
+    fetch:async url=>{
+      requests++;
+      const q = new URL(url).searchParams, skip = azure ? Number(q.get("$skip")) : (Number(q.get("page"))-1)*100;
+      const rows = Array.from({length:Math.max(0,Math.min(100,total-skip))},(_,i)=>azure ? {pullRequestId:skip+i+1} :
+        {number:skip+i+1,state:"closed",merged_at:"2026-01-01",head:{ref:"topic"},base:{ref:"main"},user:{login:"user"}});
+      return Response.json(azure ? {value:rows} : rows);
+    }
+  });
+  const sizes = [];
+  assert.equal((await api.list("completed",found=>{ sizes.push(found.length); })).length,total);
+  assert.deepEqual(sizes,Array.from({length:12},(_,i)=>(i+1)*100));
+  requests = 0;
+  await api.list("completed",()=>false);
+  assert.equal(requests,1);
+  if (azure) assert.equal((await api.list("completed")).length,1000);
+});

@@ -17,12 +17,14 @@ $("query").value = params.get("q") || "";
 $("show").value = [...$("show").options].some(option => option.value === params.get("show")) ? params.get("show") : "all";
 $("sort").value = [...$("sort").options].some(option => option.value === params.get("sort")) ? params.get("sort") : "recent";
 
+let page = pageNumber(params.get("page"));
 let rows = [], openPRs = new Map(), activePRs = [], defaultBranch = "develop", comparisonBranch = "develop", repositoryId, me = null;
 let detailMenu;
 const stale = date => Date.now() - new Date(date) > 90 * 864e5;
 const viewOptions = () => Object.fromEntries(Object.entries({q:$("query").value.trim(),
   show:$("show").value === "all" ? "" : $("show").value,
-  sort:$("sort").value === "recent" ? "" : $("sort").value}).filter(([,value]) => value));
+  sort:$("sort").value === "recent" ? "" : $("sort").value,
+  page:page > 1 ? page : ""}).filter(([,value]) => value));
 
 if (selectedBranch) {
   $("branchesTitle").textContent = selectedBranch;
@@ -163,14 +165,13 @@ function drawBranch(b) {
   panel.replaceChildren(summary,latest,related);
 }
 
+const drawPager = pager($("pager"),next => { page = next; draw(); showListTop($("count")); });
 function draw() {
   if (selectedBranch) {
     drawBranch(rows.find(b => b.name === selectedBranch));
     return;
   }
   const q = $("query").value.trim().toLowerCase(), show = $("show").value;
-  const options = viewOptions();
-  history.replaceState(null,"",repoLink("branches.html",options));
   const list = rows.filter(b => {
     if (q && !b.name.toLowerCase().includes(q)) return false;
     const pr = openPRs.get(b.name), author = b.commit?.author?.name || "";
@@ -186,9 +187,13 @@ function draw() {
   }[$("sort").value]);
   // The default branch always comes first.
   list.sort((a,b) => b.isBaseVersion - a.isBaseVersion);
-  $("count").textContent = list.length + (list.length === 1 ? " branch" : " branches") + " · compared with " + comparisonBranch;
+  page = Math.min(page,pageCount(list.length));
+  const options = viewOptions();
+  history.replaceState(null,"",repoLink("branches.html",options));
+  $("count").textContent = list.length + (list.length === 1 ? " branch" : " branches") + " · compared with " + comparisonBranch + pageRange(page,list.length);
+  drawPager(page,list.length);
   const max = rows.reduce((value,row) => Math.max(value,row.aheadCount || 0,row.behindCount || 0),1);
-  $("rows").replaceChildren(...list.map(b => {
+  $("rows").replaceChildren(...list.slice((page - 1) * pageSize,page * pageSize).map(b => {
     const row = element("div",null,"row branchrow");
     const main = element("div",null,"branchmain");
     const name = element("span",null,"itemtop");
@@ -263,6 +268,7 @@ $("branchForm").onsubmit = async event => {
   }
   $("query").value = name;
   $("show").value = "all";
+  page = 1;
   await refresh(message);
 };
 
@@ -343,7 +349,7 @@ async function refresh(message = "") {
   } catch (error) { panel.replaceChildren(element("p","Could not load branches: " + error.message,"empty")); }
   finally { setBusy($("refresh"),false); }
 }
-for (const id of ["query","show","sort"]) $(id).addEventListener("input",draw);
+for (const id of ["query","show","sort"]) $(id).addEventListener("input",() => { page = 1; draw(); });
 $("refresh").onclick = () => refresh();
 const branchNotice = sessionStorage.getItem("reviewDesk.branchNotice") || "";
 sessionStorage.removeItem("reviewDesk.branchNotice");

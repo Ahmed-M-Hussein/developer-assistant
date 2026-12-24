@@ -43,7 +43,7 @@ function providerApi() {
     return text ? JSON.parse(text) : null;
   }
   const call = (path,...args) => request(root + path,...args);
-  async function list(path, query = {}, global = false) {
+  async function list(path, query = {}, global = false, onPage) {
     const rows = [];
     for (let page=1,start=0;;page++) {
       const paging = dc ? {start,limit:100} : bb ? {page,pagelen:100} : {page,per_page:100};
@@ -52,6 +52,7 @@ function providerApi() {
       if (!Array.isArray(items)) throw Error("Unexpected list response from " + providerNames[provider]);
       rows.push(...items);
       if (dc ? data.isLastPage !== false : bb ? !data.next : items.length < 100) return rows;
+      if (onPage?.(rows) === false) return rows;
       if (dc && !(data.nextPageStart > start)) throw Error("Invalid paging cursor.");
       start = data.nextPageStart;
     }
@@ -269,9 +270,17 @@ function providerApi() {
       .filter(s=>!seen.has(s.context.name) && seen.add(s.context.name));
   }
   const states = {active:gh?"open":gl?"opened":"OPEN",completed:gh?"closed":gl?"merged":"MERGED",abandoned:gh?"closed":gl?"closed":"DECLINED"};
-  async function inbox(status) {
-    const result = await list(pulls,{state:states[status],...(gl && {scope:"all"})});
-    return result.map(normalize).filter(p=>p.status===status);
+  async function inbox(status, onPage) {
+    const found = new Map();
+    let done = 0;
+    const read = rows => {
+      for (; done < rows.length; done++) {
+        const pr = normalize(rows[done]);
+        if (pr.status === status) found.set(pr.pullRequestId,pr);
+      }
+      return [...found.values()];
+    };
+    return read(await list(pulls,{state:states[status],...(gl && {scope:"all"})},false,onPage && (rows=>onPage(read(rows)))));
   }
   async function labels(id) {
     if (!gh && !gl) return readStore("tags."+id,[]).map(name=>({name}));

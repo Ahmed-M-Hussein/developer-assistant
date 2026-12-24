@@ -48,12 +48,12 @@
 <p id="feedback" role="status"></p>
 <div class="bulkbar" id="bulkbar" hidden role="region" aria-label="Selected pull requests">
   <span id="releaseTarget" hidden>Release <code class="branch"></code></span>
-  <strong id="pickedCount"></strong>
+  <strong id="pickedCount"></strong><button id="pickMatches" type="button" hidden></button>
   <input id="bulkTag" list="labelList" autocomplete="off" aria-label="Tag" placeholder="release/2026-12-30">
   <button id="bulkAdd" type="button" class="primary">Add tag</button><button id="bulkRemove" type="button">Remove tag</button>
   <a id="bulkRelease" class="ghostlink">Open release view</a>
   <button id="bulkClear" type="button" class="ghost">Clear selection</button>
 </div>
-<div class="workspace"><section class="list" aria-label="Matching pull requests"><div class="listhead"><input type="checkbox" id="pickAll" aria-label="Select all shown pull requests"><span id="count"></span></div><div id="rows"></div></section><aside id="detail" aria-label="Selected PR details"></aside></div>
+<div class="workspace"><section class="list" aria-label="Matching pull requests"><div class="listhead"><input type="checkbox" id="pickAll" aria-label="Select all pull requests on this page"><span id="count" tabindex="-1"></span></div><div id="rows"></div><nav id="pager" class="pager" aria-label="Pull request pages" hidden></nav></section><aside id="detail" aria-label="Selected PR details"></aside></div>
 <details id="setup" hidden><summary>Sample data · connect your repository</summary><p>In Chrome or Edge, open Extensions, enable Developer mode, choose <b>Load unpacked</b>, and select the <b>review-inbox</b> folder. Sign in to Azure DevOps, then click Review Desk in the extensions menu and set your server in Settings. <button id="resetSample" type="button">Reset sample data</button></p></details>
 </div></div></main></body></html>

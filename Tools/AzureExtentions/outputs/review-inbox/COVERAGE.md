@@ -20,7 +20,8 @@ Nothing has been **verified live**. Every live call targets REST API 5.0 (Azure 
 | Branches | Create a branch from an existing branch | Sample-tested | **New branch** starts at the selected branch’s latest commit. The form checks names and conflicts. The create request uses a zero `oldObjectId` so an existing branch cannot be overwritten. |
 | Inbox | Labels on list rows | Sample-tested | Clicking a label filters the list by it. |
 | Inbox | Any repository on the Azure DevOps server set in Settings | Sample-tested | A collection and repository picker lists repositories with `/_apis/git/repositories`. The choice is kept in every link (`c`, `p`, `r`) and remembered. Saved items are stored per repository. Listing collections needs server-level rights; without them the picker shows only the current collection. |
-| Inbox | Active, completed and abandoned queues | Sample-tested | Completed and abandoned queues load only the 1,000 most recent PRs. |
+| Inbox | Active, completed and abandoned queues | Sample-tested | Loads the whole queue. Completed and abandoned PRs appear as each request of 100 finishes. The release view still reads only the 1,000 most recent completed PRs on Azure DevOps. |
+| Inbox, Branches | Pages of 50 | Sample-tested | Search, filters and sorting run on the whole list before it is split into pages. The page number is kept in the URL. |
 | Inbox | Personal views (created by me, assigned to me) | Sample-tested | Uses `connectionData` for the user's identity. |
 | Inbox | Team view (assigned to my groups) | Sample-tested | Reads the user's nested group memberships as descriptors, then resolves them to the identity IDs used on reviewers. That is 2 identity calls, made once per session. |
 | Inbox | Saved PRs, saved searches | Sample-tested | Stored in localStorage, per browser profile. |

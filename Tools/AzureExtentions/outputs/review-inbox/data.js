@@ -21,12 +21,13 @@ async function ado(url, method = "GET", body, contentType = "application/json") 
   if (!data && response.status !== 204) throw Error("Azure DevOps requested sign-in. Sign in to Azure DevOps in this browser, then retry.");
   return data;
 }
-async function pages(base, query, key = "value", top = 100, cap = Infinity) {
+// onPage receives every item read so far. Returning false stops the read.
+async function pages(base, query, key = "value", top = 100, cap = Infinity, onPage) {
   const items = [];
   for (let skip = 0; items.length < cap; skip += top) {
     const page = (await ado(apiUrl(base,{...query,"$top":top,"$skip":skip})))[key] || [];
     items.push(...page);
-    if (page.length < top) break;
+    if (page.length < top || onPage?.(items) === false) break;
   }
   return items;
 }
@@ -227,11 +228,13 @@ const api = {
     }
     return meCache.groups;
   },
-  // ponytail: completed/abandoned queues are capped at the 1000 most recent; add server-side creator/date criteria if teams need deeper history.
-  async list(status) {
+  // With onPage, reads the whole queue and reports the PRs found so far after each request.
+  // ponytail: without it, completed/abandoned queues stop at the 1000 most recent; the release view relies on that to stay quick.
+  async list(status, onPage) {
     if (!live) { sampleDb = null; return structuredClone(sampleData().prs.filter(p => p.status === status)); }
-    const items = await pages(endpoint,{"searchCriteria.status":status},"value",100,status === "active" ? Infinity : 1000);
-    return [...new Map(items.map(pr => [pr.pullRequestId,pr])).values()];
+    const unique = items => [...new Map(items.map(pr => [pr.pullRequestId,pr])).values()];
+    return unique(await pages(endpoint,{"searchCriteria.status":status},"value",100,status === "active" || onPage ? Infinity : 1000,
+      onPage && (items => onPage(unique(items)))));
   },
   async pr(id) { return live ? ado(prUrl(id)) : structuredClone(samplePR(id)); },
   async threads(id) { return live ? (await ado(prUrl(id,"/threads"))).value : samplePR(id).threads; },
