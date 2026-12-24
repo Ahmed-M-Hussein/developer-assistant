@@ -1,6 +1,6 @@
 # Team analytics: design
 
-Team analytics is the second area of the Insight Desk app. It turns local git history from one or more repositories into a team lead's dashboard: activity, contributors, engineering practices, code ownership, collaboration, repository health, an action center, review preparation and reports.
+Team analytics is the second area of the Team View app. It turns local git history from one or more repositories into a team lead's dashboard: activity, contributors, engineering practices, code ownership, collaboration, repository health, an action center, review preparation and reports.
 
 Git history is the only automated source. Everything the app shows is either measured from git, calculated from those measurements, estimated from patterns (for example, a commit's type from its message), or typed in by the manager. The app labels which is which, and it never turns git activity into a performance score.
 
@@ -73,6 +73,7 @@ git (read-only) ─► ingest.js ─► SQLite (analytics.db) ─► engine.js �
 | Insights | `analytics/insights.js` | Action Center rules and summaries |
 | Dictionary | `analytics/dictionary.js` | Metric definitions shown in the app and in reports |
 | Reporting | `analytics/reports.js` | Report HTML, CSV and Excel (SpreadsheetML) |
+| Thank-you pages | `analytics/thanks.js`, `analytics/recognition.js`, `analytics/wording.js`, `analytics/statistics.js` | 17 A4 designs and print styles shared by the preview and PDF. Local TF-IDF ranking identifies distinctive features from changed paths, recurring workdays and matching commit descriptions. Positive evaluation signals help choose highlights. Only curated topics and readable feature names appear in drafts. Each category has a different voice and suggests different contributions first. They never read saved review notes or ratings. Personal edits are keyed by developer, year, and category and take priority over the automatic or shared default. |
 | API | `main.js` IPC handlers | `ta.*` calls listed below |
 | Frontend | `team.html`, `team.js`, `team.css` | Sidebar app, charts in plain SVG |
 
@@ -103,6 +104,7 @@ audit(ts, action, detail)
 ## 7. Git extraction
 
 - `git log <branch> --not <stored tips> -M --numstat --summary --format=…` per configured branch. The first sync reads history since the configured start date; later syncs read only new commits.
+- **Sync all branches** asks each remote for its heads, downloads missing commits without writing refs (names that differ only in case cannot coexist on macOS or Windows disks), and combines them with local branches. A single `git log --stdin` walk excludes configured history. Extra commits replace the previous `open_work` snapshot on each successful sync. The `branchDays` setting filters extra branches by tip date. Zero means no age limit. Deleted remote branches are excluded after a successful server refresh, while local branches remain eligible.
 - Commits are keyed by repository and hash, so a commit reachable from several branches is stored once.
 - Merge commits are stored without file stats (git shows no diff for them by default) and are excluded from size metrics; a setting includes them in commit counts.
 - Renames: `{old => new}` paths are expanded; the new path is used and the old path kept for history.
@@ -149,7 +151,8 @@ Zero denominators give "—", not 0. Values from fewer than 5 commits are marked
 | Call | Returns |
 |---|---|
 | `ta.status` | Repositories, sync state, data range, settings |
-| `ta.sync({full})` | Runs ingestion; progress events `ta-progress` |
+| `sync({options, full, join})` | Fetches once per repository and updates both areas. A second caller joins the active job. Progress events use `progress`. |
+| `syncState` | Returns shared progress, warnings and the last successful release report. HTML and export data are cached locally. |
 | `ta.view({page, scope})` | View model for a page (scope = date range, compare, filters) |
 | `ta.commits({scope, drill})` | Commits behind a drill-down (max 500) |
 | `ta.search({q})` | People, modules, files and commits matching the text |
@@ -160,6 +163,10 @@ Zero denominators give "—", not 0. Values from fewer than 5 commits are marked
 | `ta.criticality({module, level})` | Module criticality |
 | `ta.settings(patch)` | Saves analytics settings |
 | `ta.report({kind, scope, format})` | Writes a PDF, Excel or CSV report |
+| `ta.branches({days, update})` | Unmerged branches read from git (`analytics/branches.js`); `update` fetches from the server first |
+| `ta.includeOpen(on)` | Turns open-branch commits on or off in all analytics; they are stored apart from the main history (`open_work`) |
+| `ta.thanksPreview({year, pages, template})` | Returns the page HTML for each developer, in one design or all of them |
+| `ta.thanksExport({year, template, pages})` | Writes a PDF with one A4 page per developer |
 | `ta.unlock({passcode})`, `ta.audit` | Passcode check, audit log |
 | `ta.demo(on)` | Turns labelled demo data on or off |
 

@@ -1,14 +1,14 @@
-name: Package Insight Desk
+name: Package Team View
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    tags: ['year-overview-v*']
-    paths: ['Tools/year-overview/**', '.github/workflows/year-overview.yml', '.github/sign-windows.ps1']
+    tags: ['team-view-v*']
+    paths: ['Tools/team-view/**', '.github/workflows/team-view.yml', '.github/sign-windows.ps1']
 permissions:
   contents: read
 jobs:
-  # The signed and notarized Mac app is built locally with `npm run year-overview:package`.
+  # The signed and notarized Mac app is built locally with `npm run team-view:package`.
   package:
     strategy:
       fail-fast: false
@@ -21,7 +21,7 @@ jobs:
     defaults:
       run:
         shell: bash
-        working-directory: Tools/year-overview
+        working-directory: Tools/team-view
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,22 +34,22 @@ jobs:
       - name: Package desktop app
         run: |
           platform=${{ matrix.platform }}
-          node_modules/.bin/electron-packager . "Insight Desk" --platform="$platform" --arch=x64 --out=dist --ignore='^/(dist|build|reference|docs|test\.js|test-analytics\.js)($|/)'
-          cd "dist/Insight Desk-$platform-x64"
+          node_modules/.bin/electron-packager . "Team View" --platform="$platform" --arch=x64 --out=dist --ignore='^/(dist|build|reference|docs|test\.js|test-analytics\.js)($|/)'
+          cd "dist/Team View-$platform-x64"
           case "$platform" in
             win32)
-              pwsh -NoProfile -File ../../../../.github/sign-windows.ps1 'Insight Desk.exe'
-              7z a -tzip ../Insight-Desk-Windows-x64.zip ./* ;;
-            linux) tar -czf ../Insight-Desk-Linux-x64.tar.gz . ;;
+              pwsh -NoProfile -File ../../../../.github/sign-windows.ps1 'Team View.exe'
+              7z a -tzip ../Team-View-Windows-x64.zip ./* ;;
+            linux) tar -czf ../Team-View-Linux-x64.tar.gz . ;;
           esac
       - uses: actions/upload-artifact@v4
         with:
-          name: Insight-Desk-${{ matrix.platform }}
-          path: Tools/year-overview/dist/Insight-Desk-*
+          name: Team-View-${{ matrix.platform }}
+          path: Tools/team-view/dist/Team-View-*
           if-no-files-found: error
           compression-level: 0
   publish:
-    if: startsWith(github.ref, 'refs/tags/year-overview-v')
+    if: startsWith(github.ref, 'refs/tags/team-view-v')
     needs: package
     runs-on: ubuntu-latest
     permissions:
@@ -57,18 +57,18 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: Insight-Desk-*
+          pattern: Team-View-*
           merge-multiple: true
       - name: Verify and release Windows and Linux packages
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          win=Insight-Desk-Windows-x64.zip
-          linux=Insight-Desk-Linux-x64.tar.gz
+          win=Team-View-Windows-x64.zip
+          linux=Team-View-Linux-x64.tar.gz
           unzip -tq "$win"
           tar -tzf "$linux" >/dev/null
           sha256sum "$win" "$linux" > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Insight Desk ${GITHUB_REF_NAME#year-overview-v}" \
-            --notes "Extract the archive and run Insight Desk with Git on PATH. The Windows app is self-signed, so SmartScreen may ask for confirmation. Signed Mac downloads remain on the [catalog](https://ahmed-m-hussein.github.io/developer-assistant/). See the [setup guide](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_REF_NAME/Tools/year-overview)." \
+            --title "Team View ${GITHUB_REF_NAME#team-view-v}" \
+            --notes "Extract the archive and run Team View with Git on PATH. The Windows app is self-signed, so SmartScreen may ask for confirmation. Signed Mac downloads remain on the [catalog](https://ahmed-m-hussein.github.io/developer-assistant/). See the [setup guide](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_REF_NAME/Tools/team-view)." \
             "$win" "$linux" SHA256SUMS.txt

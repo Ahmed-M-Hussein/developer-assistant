@@ -142,6 +142,17 @@ function delta(cur, prev, { rate = false, good = 1 } = {}) {
 // ---- Filters. They apply to every tab and, where it makes sense, to the comparison year too.
 const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2000, i, 1)).toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }));
 const F = { from: 1, to: 12, period: '', dev: '', repo: '', size: '', type: '', late: '', q: '' };
+// Scope in-window preferences to this report. Standalone browser and PDF views start clean.
+const stateKey = 'dashboard:' + location.search;
+let saved = {};
+if (window !== window.top) {
+  try { saved = JSON.parse(sessionStorage.getItem(stateKey) || '{}'); } catch { /* unavailable storage */ }
+}
+function saveView() {
+  if (window !== window.top) {
+    try { sessionStorage.setItem(stateKey, JSON.stringify({ filters: F, tab })); } catch { /* unavailable storage */ }
+  }
+}
 const repoParts = (r) => String(r.repo || '').split('+').filter(Boolean);
 function keep(r, isPrev) {
   const m = +r.merged.slice(5, 7);
@@ -195,12 +206,22 @@ app.append(el('div', { class: 'filters' },
 
 // ---- Tabs. Every panel is built on each filter change; only the selected one shows (print shows all).
 const TABS = [['overview', 'Overview'], ['developers', 'Developers'], ['tickets', 'Tickets'], ['activity', 'Activity'], ['quality', 'Quality'], !GIT && ['delivery', 'Delivery'], ['periods', GIT ? 'Months' : 'Releases']].filter(Boolean);
-let tab = (location.hash.slice(1) && TABS.some(([k]) => k === location.hash.slice(1))) ? location.hash.slice(1) : 'overview';
+const requestedTab = location.hash.slice(1) || saved.tab;
+let tab = TABS.some(([k]) => k === requestedTab) ? requestedTab : 'overview';
+for (const [key, control] of Object.entries(controls)) {
+  const value = saved.filters?.[key];
+  if ([...control.options].some((o) => o.value === String(value))) {
+    F[key] = value;
+    control.value = value;
+  }
+}
+if (typeof saved.filters?.q === 'string') qInput.value = F.q = saved.filters.q;
 const tabBar = el('nav', { class: 'tabs no-print', role: 'tablist' }, TABS.map(([k, l]) => el('button', { role: 'tab', 'data-tab': k, onclick: () => { tab = k; history.replaceState(null, '', '#' + k); showTab(); } }, l)));
 const panels = Object.fromEntries(TABS.map(([k, l]) => [k, el('div', { class: 'panel', role: 'tabpanel', 'aria-label': l })]));
 app.append(tabBar, ...Object.values(panels));
 app.append(el('footer', { class: 'note' }, `Counted from git history only. Simple, medium and complex use the limits in Settings. Lock files and other skipped files are left out of sizes. ${GIT ? 'Changes are grouped by the month they landed on the main branch.' : 'A release is a release pull request merged into the main branch.'}`));
 function showTab() {
+  saveView();
   tabBar.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
   for (const [k, p] of Object.entries(panels)) p.classList.toggle('on', k === tab);
 }

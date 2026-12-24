@@ -23,16 +23,21 @@ function git(repo, args, opts = {}) {
   });
 }
 
-// Fetches only what the scan reads: the main branch and release/* branches, into their usual remote-tracking refs.
+// Fetch the main branch, release/* and additional analytics refs on that remote in one request.
 // A full `git fetch` fails on macOS when the remote has branches that differ only in case (FEATURE/x and feature/x).
 // Never prompt for credentials. Time out if the remote is unreachable.
 // Returns null on success, else { offline, message }.
-async function fetchRepo(repo, branch) {
+async function fetchRepo(repo, branch, branches = []) {
   const [remote, ...rest] = String(branch || '').split('/');
   const name = rest.join('/');
+  if (!name || !remote) return null; // Local branch.
   const specs = [`+refs/heads/release/*:refs/remotes/${remote}/release/*`];
-  if (name) specs.unshift(`+refs/heads/${name}:refs/remotes/${remote}/${name}`);
-  if (!name || !remote) return { offline: false, message: `Can't fetch ${branch}: not a remote branch.` };
+  for (const ref of new Set(branches)) {
+    if (ref !== branch && ref.startsWith(remote + '/') && !ref.startsWith(remote + '/release/')) {
+      specs.push(`+refs/heads/${ref.slice(remote.length + 1)}:refs/remotes/${ref}`);
+    }
+  }
+  specs.unshift(`+refs/heads/${name}:refs/remotes/${remote}/${name}`);
   try {
     await git(repo, ['fetch', '--no-tags', remote, ...specs], { timeout: 60000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_SSH_COMMAND: process.env.GIT_SSH_COMMAND || 'ssh -o BatchMode=yes -o ConnectTimeout=20' } });
     return null;
@@ -57,7 +62,7 @@ async function releaseBranches(repo, year, mainBranch) {
   const remote = mainBranch.split('/')[0];
   const [refs, merged] = await Promise.all([
     git(repo, ['for-each-ref', '--no-merged', mainBranch, '--sort=-committerdate', '--format=%(refname:short)|%(committerdate:short)', `refs/remotes/${remote}/release/*`]),
-    git(repo, ['log', mainBranch, '--merges', '--first-parent', `--until=${year}-12-31T23:59:59`, '--date=short', '--format=%ad|%s', '-E', '--grep=^(Pull request #|Merged PR )[0-9]+: [Rr]elease']),
+    git(repo, ['log', mainBranch, '--merges', '--first-parent', `--until=${year}-12-31T23:59:59`, '--date=short', '--format=%ad|%s', '-E', '--grep=^(Pull request #|Merged PR )[0-9]+: [Rr]elease', '--']),
   ]);
   const last = (merged.split('\n').find(Boolean) || '').split('|')[0] || `${year}-01-01`;
   return refs.split('\n').filter(Boolean).map((l) => { const [ref, date] = l.split('|'); return { ref, date }; })
@@ -159,7 +164,7 @@ async function appStats(repo, main, year, extraRef, rules, progress) {
   // Release PRs merged into the main branch: the last one before the year is the baseline.
   progress('Finding releases');
   const all = [];
-  for (const line of lines(await G('log', main, '--merges', `--since=${year - 1}-10-01`, '--reverse', '--date-order', '--format=%H|%ad|%s|%b', '--date=short'))) {
+  for (const line of lines(await G('log', main, '--merges', `--since=${year - 1}-10-01`, '--reverse', '--date-order', '--format=%H|%ad|%s|%b', '--date=short', '--'))) {
     const parts = line.split('|');
     if (parts.length < 4) continue;
     const [h, d, s] = parts;
@@ -170,7 +175,7 @@ async function appStats(repo, main, year, extraRef, rules, progress) {
   const firstIn = all.findIndex((r) => r.date >= start);
   if (firstIn < 0 && !extraRef) throw new Error(`No release pull requests merged into ${main} in ${year}.`);
   const rel = all.slice(Math.max(0, (firstIn < 0 ? all.length : firstIn) - 1)).filter((r) => r.date < end);
-  if (extraRef) rel.push({ sha: extraRef, tip: extraRef, date: pyStrip(await G('log', '-1', '--format=%ad', '--date=short', extraRef)), pr: null, name: extraRef.split('origin/').pop() });
+  if (extraRef) rel.push({ sha: extraRef, tip: extraRef, date: pyStrip(await G('log', '-1', '--format=%ad', '--date=short', extraRef, '--')), pr: null, name: extraRef.split('origin/').pop() });
   if (rel.length < 2) throw new Error(`Need a baseline release before ${year} and at least one release in ${year}.`);
 
   const reverted = new Set();
@@ -267,7 +272,7 @@ async function foundationStats(repo, main, since, until, rules, progress, direct
   const diff = async (...rng) => numstat(await G('diff', '--numstat', ...rng), rules);
 
   progress(`Reading ${name}`);
-  const last = async (when) => pyStrip(await G('log', main, '--first-parent', `--until=${when}`, '-1', '--format=%H'));
+  const last = async (when) => pyStrip(await G('log', main, '--first-parent', `--until=${when}`, '-1', '--format=%H', '--'));
   const base = await last(since);
   const tip = until ? await last(until) : main;
   if (!base) throw new Error(`${main} has no commit before ${since.slice(0, 10)} in ${name}.`);
@@ -379,7 +384,7 @@ function buildGit(results, rules) {
   return { rows, devstats: sumDevstats(results.map((x) => x.devstats), dev) };
 }
 
-// The year overview's DATA object.
+// The annual recap's DATA object.
 function overviewData(rows, devstats, mode = 'releases') {
   const L = { simple: 's', medium: 'm', complex: 'c' };
   const releases = [];
@@ -445,7 +450,7 @@ async function extract(opts, onProgress = () => {}) {
   };
 }
 
-module.exports = { DEFAULTS, extract, fetchRepo, releaseBranches, detectBranch };
+module.exports = { DEFAULTS, summary, extract, fetchRepo, releaseBranches, detectBranch };
 
 // Fill overview.html's placeholders. Text in DATA is escaped so a branch name can't close the <script>.
 function renderOverview(template, result) {
@@ -472,7 +477,7 @@ function renderOverview(template, result) {
   const data = JSON.stringify({ ...result.data, year, days, mode, main }).replace(/</g, '\\u003c');
   const name = settings.appName;
   const fill = {
-    TITLE: esc(`${name} ${year} Insight Desk`), PERIOD: esc(`${name} · Jan 1 – ${day(lastDate)}, ${year}`), YEAR: year, RULES: rules, DATA: data,
+    TITLE: esc(`${name} ${year} Team View`), PERIOD: esc(`${name} · Jan 1 – ${day(lastDate)}, ${year}`), YEAR: year, RULES: rules, DATA: data,
     HEADLINE: git ? 'A year of <em data-count="changes">0</em> changes' : 'A year of <em data-count="releases">0</em> releases',
     UNIT: git ? 'month' : 'release', UNIT_TITLE: git ? 'Month' : 'Release',
     SHIPPED: git ? `that landed in ${year}` : `shipped in a ${year} release`,

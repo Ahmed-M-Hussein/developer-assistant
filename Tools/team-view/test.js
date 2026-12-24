@@ -43,7 +43,7 @@ assert.deepStrictEqual(M.activitySummary({ '2026-01-01': 2, '2026-01-02': 1, '20
 }
 console.log('OK: metric rules');
 
-const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'year-overview-test-'));
+const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'team-view-test-'));
 const git = (repo, args, day = '2025-12-01', author = 'Morgan Example') => {
   const date = day + 'T12:00:00Z';
   return execFileSync('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', ...args], {
@@ -95,6 +95,8 @@ const merge = (repo, ref, subject, date) => git(repo, ['merge', '-q', '--no-ff',
 
   commit(library, 'schema.js', 'export const version = 1;\n', 'AD-1001: Add report schema', '2026-01-09', 'Blair Example');
 
+  // A working-tree path can have the same name as the branch being scanned.
+  fs.writeFileSync(path.join(library, 'main'), 'ambiguous path');
   const opts = { year: 2026, repos: [app, library].map((repo) => ({ path: repo, branch: 'main' })),
     settings: { aliases: [{ pattern: 'Alex R[.]', name: 'Alex Example' }] } };
   const r = await extract({ ...opts, mode: 'releases', extraRef: 'release/2026-02-10' });
@@ -114,6 +116,49 @@ const merge = (repo, ref, subject, date) => git(repo, ['merge', '-q', '--no-ff',
   assert.deepStrictEqual(g.data.releases.map((entry) => entry.r), ['2026-01']);
   assert.deepStrictEqual(g.rows.map(({ ticket, release, files }) => [ticket, release, files]), [['AD-1001', '2026-01', 2]]);
   console.log('OK: all-changes extraction counts only commits on the selected branches');
+
+  const { createSync } = require('./sync');
+  const { createService } = require('./analytics/service');
+  const userData = path.join(temp, 'user-data');
+  fs.mkdirSync(userData);
+  let config = { ...opts, mode: 'git', compareYear: '' };
+  const loadConfig = () => config;
+  const saveConfig = (patch) => { config = { ...config, ...patch }; };
+  const service = createService({ userData, loadConfig, saveConfig });
+  let fetches = 0;
+  const events = [];
+  const deps = { userData, loadConfig, saveConfig, syncAnalytics: service.sync,
+    git: { fetchRepo: async () => { fetches++; return null; }, extract }, send: (_, p) => events.push(p.text) };
+  try {
+    const job = createSync(deps);
+    assert.ok(!job.state().report);
+    const started = job.sync();
+    assert.ok(job.state().running);
+    assert.strictEqual(job.sync({ join: true }), started, 'navigation joins the existing job');
+    assert.strictEqual(job.sync(), started, 'concurrent clicks share one job');
+    const done = await started;
+    assert.ok(!done.running);
+    assert.deepStrictEqual(done.warnings, []);
+    assert.strictEqual(fetches, 2, 'one fetch per repo');
+    assert.ok(events.some((s) => s.includes('Team Analytics')) && events.some((s) => s.includes('Release Stats')));
+    assert.ok(service.handlers['ta.status']().commits > 0);
+    assert.deepStrictEqual(done.report.summary, g.summary);
+    const restored = createSync(deps);
+    assert.deepStrictEqual(restored.state().report.summary, g.summary);
+    assert.deepStrictEqual(restored.result().rows, JSON.parse(JSON.stringify(g.rows)));
+    assert.strictEqual(fetches, 2, 'opening the report does not fetch again');
+    commit(library, 'schema.js', 'export const version = 2;\n', 'AD-1004: Change schema', '2026-03-05');
+    const updated = await restored.sync({ options: { ...opts, mode: 'git', compareYear: '' } });
+    assert.strictEqual(updated.analytics[1].added, 1);
+    assert.strictEqual(updated.report.summary.commits, g.summary.commits + 1);
+    const failed = await restored.sync({ options: { year: 2030 } });
+    assert.ok(failed.warnings.some((w) => w.includes('Release Stats')));
+    assert.deepStrictEqual(failed.report.summary, updated.report.summary);
+    assert.deepStrictEqual(createSync(deps).state().report.summary, updated.report.summary);
+    fs.unlinkSync(path.join(userData, 'release-report.json'));
+    assert.deepStrictEqual(createSync(deps).state().report.summary, updated.report.summary, 'legacy HTML report recovers');
+    console.log('OK: shared sync, navigation, incremental updates, exports, restart and failed refresh recovery');
+  } finally { service.close(); }
 })().catch((error) => { console.error(error); process.exitCode = 1; }).finally(() => {
   fs.rmSync(temp, { recursive: true, force: true });
 });

@@ -8,7 +8,7 @@
     "release-merger:package": "npm run package -w release-merger",
     "codepush-desk": "npm start -w codepush-desk",
     "codepush-desk:package": "npm run package -w codepush-desk",
-    "year-overview": "npm start -w year-overview",
-    "year-overview:package": "npm run package -w year-overview"
+    "team-view": "npm start -w team-view",
+    "team-view:package": "npm run package -w team-view"
   }
 }

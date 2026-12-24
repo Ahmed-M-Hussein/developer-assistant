@@ -9,8 +9,6 @@ const call = async (name, arg) => {
 contextBridge.exposeInMainWorld('api', {
   call,
   onProgress: (fn) => ipcRenderer.on('progress', (_e, p) => fn(p)),
-  onWarnings: (fn) => ipcRenderer.on('warnings', (_e, w) => fn(w)),
-  onTaProgress: (fn) => ipcRenderer.on('ta-progress', (_e, p) => fn(p)),
 });
 
 // Only macOS draws window buttons inside the title bar, so only it needs room for them.

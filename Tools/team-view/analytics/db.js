@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS overrides (repo_id INTEGER NOT NULL, hash TEXT NOT NU
 CREATE TABLE IF NOT EXISTS insights (id TEXT PRIMARY KEY, status TEXT NOT NULL DEFAULT 'new', note TEXT, review_date TEXT, follow_up TEXT, first_seen TEXT, updated TEXT);
 CREATE TABLE IF NOT EXISTS reviews (developer TEXT NOT NULL, period TEXT NOT NULL, data TEXT NOT NULL, updated TEXT, PRIMARY KEY (developer, period));
 CREATE TABLE IF NOT EXISTS criticality (module TEXT PRIMARY KEY, level TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS open_work (repo_id INTEGER PRIMARY KEY, commits TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS audit (ts TEXT NOT NULL, action TEXT NOT NULL, detail TEXT);
 `;
 
@@ -33,7 +34,7 @@ function open(file) {
     },
     repos: () => db.prepare('SELECT * FROM repos ORDER BY id').all().map((r) => ({ ...r, branches: JSON.parse(r.branches), tips: JSON.parse(r.tips) })),
     removeRepo(id) {
-      api.tx(() => { for (const t of ['commits', 'tags', 'overrides']) db.prepare(`DELETE FROM ${t} WHERE repo_id = ?`).run(id); db.prepare('DELETE FROM repos WHERE id = ?').run(id); });
+      api.tx(() => { for (const t of ['commits', 'tags', 'overrides', 'open_work']) db.prepare(`DELETE FROM ${t} WHERE repo_id = ?`).run(id); db.prepare('DELETE FROM repos WHERE id = ?').run(id); });
     },
     resetRepo(id) {
       api.tx(() => { for (const t of ['commits', 'tags']) db.prepare(`DELETE FROM ${t} WHERE repo_id = ?`).run(id); db.prepare("UPDATE repos SET tips = '{}', commits = 0, last_sync = NULL WHERE id = ?").run(id); });
@@ -49,6 +50,13 @@ function open(file) {
       api.tx(() => { for (const c of list) added += Number(st.run(repoId, c.hash, c.parents.join(' '), c.authorName, c.authorEmail, c.committerName, c.committerEmail, c.authorDate, c.commitDate, c.subject, c.body, c.branch, JSON.stringify(c.files)).changes); });
       return added;
     },
+    // Commits on unmerged branches: replaced as a whole on every read, never mixed into the main history.
+    saveOpenWork(repoId, list) {
+      const rows = list.map((c) => ({ repo_id: repoId, hash: c.hash, parents: c.parents.join(' '), author_name: c.authorName, author_email: c.authorEmail, committer_name: c.committerName, committer_email: c.committerEmail,
+        author_date: c.authorDate, commit_date: c.commitDate, subject: c.subject, body: c.body, branch: c.branch, files: JSON.stringify(c.files) }));
+      db.prepare('INSERT OR REPLACE INTO open_work (repo_id, commits) VALUES (?, ?)').run(repoId, JSON.stringify(rows));
+    },
+    openWork: () => db.prepare('SELECT commits FROM open_work').all().flatMap((r) => JSON.parse(r.commits)),
     saveTags(repoId, tags) {
       api.tx(() => {
         db.prepare('DELETE FROM tags WHERE repo_id = ?').run(repoId);

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; frame-src file:">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Insight Desk</title>
+  <title>Team View</title>
   <link rel="stylesheet" href="styles.css">
   <script src="renderer.js" defer></script>
 </head>
@@ -17,61 +17,26 @@
     <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 14 6-6 6 6"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
     <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9 7 7m10 10 2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></symbol>
+    <symbol id="i-sync" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8m0-4v4h4m-4 5a8 8 0 0 0 14.3 4.9L20 16m0 4v-4h-4"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v12m-5-5 5 5 5-5M5 20h14"/></symbol>
     <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M6 18 18 6M8 6h10v10"/></symbol>
   </svg>
 
   <header class="titlebar">
     <span class="app-icon"><svg aria-hidden="true"><use href="#i-chart"/></svg></span>
-    <h1>Insight Desk</h1>
+    <h1>Team View</h1>
     <nav class="tabs app-switch" aria-label="Area">
       <a href="index.html" aria-current="page">Release Stats</a>
       <a href="team.html">Team Analytics</a>
     </nav>
     <span class="status" id="pill" role="status" aria-live="polite"><span class="status-dot"></span><span id="pillLabel">Ready</span></span>
+    <button class="title-button" type="button" id="run" title="Update Release Stats and Team Analytics"><svg aria-hidden="true"><use href="#i-sync"/></svg> Sync all</button>
     <button class="title-button" type="button" id="settingsOpen" aria-label="Settings" title="Settings"><svg aria-hidden="true"><use href="#i-gear"/></svg> Settings</button>
   </header>
 
   <main class="workspace">
-    <aside class="setup" aria-labelledby="setupTitle">
-      <div class="setup-scroll">
-        <h2 id="setupTitle">Release Scan</h2>
-        <div class="config-fields">
-          <div class="field-group">
-            <span class="group-label" id="modeLabel">Count by</span>
-            <div class="tabs" role="group" aria-labelledby="modeLabel">
-              <button type="button" data-mode="releases" aria-pressed="true">Releases</button>
-              <button type="button" data-mode="git" aria-pressed="false">All Changes</button>
-            </div>
-            <p class="field-info" id="modeInfo"></p>
-          </div>
-          <div class="field-group">
-            <span class="group-label" id="reposLabel">Repositories</span>
-            <ul class="repo-list" id="repos" aria-labelledby="reposLabel"></ul>
-            <button type="button" class="add-repo" id="addRepo"><svg aria-hidden="true"><use href="#i-plus"/></svg> Add repository</button>
-          </div>
-          <div class="field-group">
-            <div class="two">
-              <div>
-                <label for="year">Year</label>
-                <input type="number" id="year" min="2000" max="2100" step="1">
-              </div>
-              <div>
-                <label for="compareYear">Compare with</label>
-                <input type="number" id="compareYear" min="2000" max="2100" step="1" placeholder="None">
-              </div>
-            </div>
-            <p class="field-info">Leave Compare with empty to compare the first and second half of the year.</p>
-          </div>
-          <div class="field-group" id="extraGroup">
-            <label for="extraRef">Also include an unmerged release</label>
-            <select id="extraRef"><option value="">None</option></select>
-            <p class="field-info" id="extraInfo">Remote release branches not yet merged into the main branch.</p>
-          </div>
-        </div>
-      </div>
-      <div class="setup-footer">
-        <button type="button" class="primary start" id="run">Fetch and scan <svg class="end-icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+    <section class="results" aria-label="Results">
+      <div class="notices">
         <div class="progress" id="progress" hidden>
           <progress id="progressBar"></progress>
           <p id="progressText"></p>
@@ -79,13 +44,10 @@
         <div id="warnings"></div>
         <p class="inline-error" id="error" role="alert" hidden></p>
       </div>
-    </aside>
-
-    <section class="results" aria-label="Results">
       <div class="results-bar" id="resultsBar" hidden>
         <div class="tabs view-tabs" role="tablist" aria-label="Result view">
           <button type="button" role="tab" data-view="dashboard" aria-pressed="true" aria-selected="true">Dashboard</button>
-          <button type="button" role="tab" data-view="overview" aria-pressed="false" aria-selected="false">Year overview</button>
+          <button type="button" role="tab" data-view="overview" aria-pressed="false" aria-selected="false">Annual recap</button>
         </div>
         <p class="summary" id="summary"></p>
         <details class="export-options" id="exportOptions">
@@ -106,7 +68,7 @@
         <button type="button" id="emptyAction" class="primary">Add Repository</button>
       </div>
       <iframe id="dashboard" title="Dashboard" hidden></iframe>
-      <iframe id="overview" title="Year overview" hidden></iframe>
+      <iframe id="overview" title="Annual recap" hidden></iframe>
     </section>
   </main>
 
@@ -114,9 +76,43 @@
     <form method="dialog" id="settingsForm">
       <div class="dialog-header">
         <h2 id="settingsTitle">Settings</h2>
-        <p>Saved on this computer. They apply to the next scan.</p>
+        <p>Kept on this computer and applied by the next sync.</p>
       </div>
       <div class="dialog-body config-fields">
+        <h3>Sync</h3>
+        <p class="field-info">Saved as you change them. Select Sync all to apply.</p>
+        <div class="field-group">
+          <span class="group-label" id="modeLabel">Count by</span>
+          <div class="tabs" role="group" aria-labelledby="modeLabel">
+            <button type="button" data-mode="releases" aria-pressed="true">Releases</button>
+            <button type="button" data-mode="git" aria-pressed="false">All Changes</button>
+          </div>
+          <p class="field-info" id="modeInfo"></p>
+        </div>
+        <div class="field-group">
+          <span class="group-label" id="reposLabel">Repositories</span>
+          <ul class="repo-list" id="repos" aria-labelledby="reposLabel"></ul>
+          <button type="button" class="add-repo" id="addRepo"><svg aria-hidden="true"><use href="#i-plus"/></svg> Add repository</button>
+        </div>
+        <div class="field-group">
+          <div class="two">
+            <div>
+              <label for="year">Year</label>
+              <input type="number" id="year" min="2000" max="2100" step="1">
+            </div>
+            <div>
+              <label for="compareYear">Compare with</label>
+              <input type="number" id="compareYear" min="2000" max="2100" step="1" placeholder="None">
+            </div>
+          </div>
+          <p class="field-info">Leave Compare with empty to compare the first and second half of the year.</p>
+        </div>
+        <div class="field-group" id="extraGroup">
+          <label for="extraRef">Also include an unmerged release</label>
+          <select id="extraRef"><option value="">None</option></select>
+          <p class="field-info" id="extraInfo">Remote release branches not yet merged into the main branch.</p>
+        </div>
+        <h3>Report</h3>
         <div class="field-group">
           <label for="appName">Title in the overview</label>
           <input type="text" id="appName">

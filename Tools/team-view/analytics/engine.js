@@ -14,7 +14,7 @@ const DEFAULTS = {
     '\\.(png|jpe?g|gif|webp|ico|pdf|ttf|otf|woff2?|mp4|mov|zip|jar|aar|so|a|xcframework)$', '^patches/'],
   bots: ['\\[bot\\]', '(^|[^a-z])bot([^a-z]|$)', 'dependabot', 'renovate', 'azure-?pipelines', 'jenkins', 'github-actions', 'buildagent', 'project collection build service'],
   identities: {}, // lower-case email → developer name
-  aliases: [], // [{ pattern, name }] regex on the author name, shared with Year Overview
+  aliases: [], // [{ pattern, name }] regex on the author name, shared with Release Stats
   teams: [], // [{ name, members: [developer] }]
   includeMerges: false,
   largeLines: 500,
@@ -68,7 +68,7 @@ function makeRules(settings) {
   const s = { ...DEFAULTS, ...settings, thresholds: { ...DEFAULTS.thresholds, ...(settings && settings.thresholds) } };
   const rx = (list) => list.filter(Boolean).map((p) => { try { return new RegExp(p, 'i'); } catch { return null; } }).filter(Boolean);
   const exclude = rx(s.exclude), bots = rx(s.bots);
-  // Same matching as Year Overview (stats.js): anchored at the start, case-insensitive.
+  // Same matching as Release Stats (stats.js): anchored at the start, case-insensitive.
   const aliases = (s.aliases || []).filter((a) => a.pattern && a.name).map((a) => { try { return [new RegExp(`^(?:${a.pattern})`, 'i'), a.name]; } catch { return null; } }).filter(Boolean);
   const moduleRules = (s.moduleRules || []).map((a) => { try { return [new RegExp(a.pattern), a.name]; } catch { return null; } }).filter(Boolean);
   const ids = Object.fromEntries(Object.entries(s.identities || {}).map(([k, v]) => [k.toLowerCase(), v]));

@@ -1,20 +1,21 @@
-// Insight Desk: a year of releases from git history, shown as an animated overview.
+// Team View: a year of releases from git history, shown as an animated overview.
 const { app, BrowserWindow, ipcMain, dialog, shell, nativeTheme } = require('electron');
 const fs = require('fs');
 const path = require('path');
-const { pathToFileURL } = require('url');
+const { createSync } = require('./sync');
 const stats = require('./stats');
 
 // Apps launched from Finder get a minimal PATH; make sure git is found.
 if (process.platform !== 'win32') process.env.PATH = [process.env.PATH, '/usr/local/bin', '/opt/homebrew/bin', '/usr/bin'].join(':');
 
 // Existing installations keep their settings, analytics database and browser storage.
-const previousProfile = path.join(app.getPath('appData'), 'Year Overview');
-if (fs.existsSync(previousProfile)) app.setPath('userData', previousProfile);
+const profile = (name) => path.join(app.getPath('appData'), name);
+const previousProfile = ['Year Overview', 'Insight Desk'].map(profile).find((dir) => fs.existsSync(dir));
+const hasProfile = ['config.json', 'analytics.db'].some((file) => fs.existsSync(path.join(app.getPath('userData'), file)));
+if (previousProfile && !hasProfile) app.setPath('userData', previousProfile);
 
 let win;
-let running = false;
-let result = null; // last extraction, kept for export
+let coordinator;
 
 const configFile = () => path.join(app.getPath('userData'), 'config.json');
 const overviewFile = () => path.join(app.getPath('userData'), 'overview.html');
@@ -50,38 +51,9 @@ function validateSettings(s) {
 
 const send = (ch, d) => win && !win.isDestroyed() && win.webContents.send(ch, d);
 
-async function run(opts) {
-  if (running) throw new Error('A scan is already running.');
-  const list = (opts.repos || []).filter((r) => r && r.path && r.branch);
-  if (!list.length) throw new Error('Add a repository first.');
-  running = true;
-  try {
-    const cfg = saveConfig({ repos: list, year: +opts.year, compareYear: opts.compareYear ? +opts.compareYear : '', mode: opts.mode === 'git' ? 'git' : 'releases', extraRef: opts.extraRef || '' });
-    send('progress', { text: 'Fetching…' });
-    const errors = await Promise.all(cfg.repos.map((r) => stats.fetchRepo(r.path, r.branch)));
-    const warnings = cfg.repos.map((r, i) => errors[i] && (errors[i].offline
-      ? `Couldn't reach the server for ${path.basename(r.path)} (is the VPN on?). Using local refs, which may be out of date.`
-      : `Couldn't fetch ${path.basename(r.path)}: ${errors[i].message} Using local refs, which may be out of date.`)).filter(Boolean);
-    if (warnings.length) send('warnings', warnings);
-    result = await stats.extract({ ...cfg, extraRef: cfg.extraRef || null }, (p) => send('progress', p));
-    // Comparison year, counted the same way. Without data for it, the dashboard compares the two halves of the year.
-    let prev = null;
-    if (cfg.compareYear) {
-      try {
-        prev = await stats.extract({ ...cfg, year: cfg.compareYear, extraRef: null }, (p) => send('progress', { text: `${cfg.compareYear}: ${p.text}`, frac: p.frac }));
-      } catch (e) {
-        warnings.push(`No ${cfg.compareYear} data to compare with (${e.message}). The dashboard compares the first and second half of ${cfg.year} instead.`);
-        send('warnings', warnings);
-      }
-    }
-    fs.writeFileSync(dashboardFile(), stats.renderDashboard(fs.readFileSync(path.join(__dirname, 'dashboard.html'), 'utf8'), result, prev));
-    const html = stats.renderOverview(fs.readFileSync(path.join(__dirname, 'overview.html'), 'utf8'), result);
-    fs.writeFileSync(overviewFile(), html);
-    const t = '?t=' + Date.now();
-    return { summary: result.summary, meta: result.meta, compared: prev && prev.meta.year, warnings, overview: pathToFileURL(overviewFile()).href + t, dashboard: pathToFileURL(dashboardFile()).href + t };
-  } finally {
-    running = false;
-  }
+function scanOptions(opts) {
+  return { repos: opts.repos, year: +opts.year, compareYear: opts.compareYear ? +opts.compareYear : '',
+    mode: opts.mode === 'git' ? 'git' : 'releases', extraRef: opts.extraRef || '' };
 }
 
 const csv = (rows) => {
@@ -91,6 +63,7 @@ const csv = (rows) => {
 };
 
 async function exportData({ what, format }) {
+  const result = coordinator.result();
   if (!result) throw new Error('Run a scan first.');
   const rows = what === 'changes' ? result.rows : result.devstats;
   const name = `${what === 'changes' ? 'changes' : 'devstats'}-${result.meta.year}.${format}`;
@@ -102,6 +75,7 @@ async function exportData({ what, format }) {
 
 // Management summary: the dashboard printed to PDF (print styles: light theme, no controls).
 async function exportPdf() {
+  const result = coordinator.result();
   if (!result || !fs.existsSync(dashboardFile())) throw new Error('Run a scan first.');
   const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('downloads'), `dashboard-${result.meta.year}.pdf`), filters: [{ name: 'PDF', extensions: ['pdf'] }] });
   if (r.canceled) return null;
@@ -127,7 +101,9 @@ const handlers = {
   },
   saveRepos: (repos) => saveConfig({ repos }).repos,
   releaseBranches: ({ repo, branch, year }) => stats.releaseBranches(repo, year, branch),
-  run,
+  saveScanOptions: (opts) => { saveConfig(scanOptions(opts)); },
+  syncState: () => coordinator.state(),
+  sync: ({ options, full, join, branchScope } = {}) => coordinator.sync({ options: options && scanOptions(options), full, join, branchScope }),
   exportData,
   openPage: (which) => { const f = which === 'dashboard' ? dashboardFile() : overviewFile(); return fs.existsSync(f) && shell.openPath(f); },
   exportPdf,
@@ -147,7 +123,8 @@ register(handlers);
 
 app.whenReady().then(() => {
   // Team analytics: local SQLite store and engine, see analytics/service.js.
-  const service = require('./analytics/service').createService({ userData: app.getPath('userData'), loadConfig, saveConfig, send, dialog, BrowserWindow, getWin: () => win });
+  const service = require('./analytics/service').createService({ userData: app.getPath('userData'), loadConfig, saveConfig, dialog, BrowserWindow, getWin: () => win });
+  coordinator = createSync({ userData: app.getPath('userData'), loadConfig, saveConfig, syncAnalytics: service.sync, send });
   register(service.handlers);
   app.on('will-quit', () => service.close());
   const windowBackground = () => (nativeTheme.shouldUseDarkColors ? '#1b1317' : '#fcf6f8');

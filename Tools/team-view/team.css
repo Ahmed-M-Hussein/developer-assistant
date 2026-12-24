@@ -1,4 +1,4 @@
-/* Team analytics. Builds on styles.css (same palette and controls as Year Overview). */
+/* Team analytics. Builds on styles.css (same palette and controls as Release Stats). */
 :root[data-theme="dark"] {
   color-scheme: dark; --canvas: #1b1317; --sidebar: #22181d; --surface: #291e24; --raised: #372730; --field: #1e1419; --line: #46313a; --control-line: #70505d;
   --text: #fcf1f5; --muted: #d4bac4; --secondary: #bea2ae; --accent: #ff93b3; --accent-strong: #ffb7cd; --on-accent: #401529; --accent-soft: #4c2334;
@@ -212,7 +212,7 @@ a.link:hover, button.link:hover { text-decoration: underline; background: none; 
 .settings-section:first-child { border-top: 0; }
 .settings-section legend { padding: 0 .5rem 0 0; font-weight: 700; }
 .settings-section .row2 { margin: 0; }
-.form .check-field { display: flex; align-items: center; gap: .5rem; }
+.check-field, .form .check-field { display: flex; align-items: center; gap: .5rem; }
 .compare-picker, .compare-trends { display: grid; gap: .75rem; }
 .compare-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
 .compare-picker > input { max-width: 22rem; }
@@ -228,3 +228,42 @@ a.link:hover, button.link:hover { text-decoration: underline; background: none; 
   .page { padding-inline: 1rem; }
   .period-note { white-space: normal; }
 }
+
+/* ---------- thank-you pages: true A4 pages, scaled down to fit */
+.thanks { display: grid; grid-template-columns: minmax(18rem, 1fr) auto; gap: 1.25rem; align-items: start; }
+.thanks .form textarea { min-height: 0; font: .875rem/1.5 var(--font); }
+.sheet { --scale: .62; width: calc(210mm * var(--scale)); height: calc(297mm * var(--scale)); overflow: hidden; background: #fff; box-shadow: 0 0 0 1px var(--line), var(--shadow); }
+.thumb-groups { display: grid; gap: .75rem; justify-items: start; }
+.thumb-groups .tabs { flex-wrap: wrap; max-width: 100%; }
+.thanks-settings textarea[hidden] { display: none; }
+.thumbs { display: flex; flex-wrap: wrap; gap: .25rem; }
+.thumb { display: grid; gap: .5rem; justify-items: center; height: auto; padding: .5rem; border: 1px solid transparent; border-radius: .75rem; background: none; font-size: .75rem; }
+.thumb:hover { background: var(--raised); }
+.thumb[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); }
+.thumb .sheet { --scale: .115; box-shadow: 0 0 0 1px var(--line); }
+@media (max-width: 68rem) { .thanks { grid-template-columns: minmax(0, 1fr); } }
+.thanks-settings { grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: .75rem 1.25rem; max-width: none; align-items: start; }
+.thanks-settings textarea { min-height: 0; font: .875rem/1.5 var(--font); }
+.thanks-bar { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.thanks-bar h3 { font-size: 1rem; }
+.thanks-grid { --scale: .3; display: flex; flex-wrap: wrap; gap: 1.5rem 1.25rem; }
+.thanks-grid[data-size=small] { --scale: .2; }
+.thanks-grid[data-size=large] { --scale: .5; }
+.thanks-card { display: grid; gap: .25rem; width: calc(210mm * var(--scale)); content-visibility: auto; contain-intrinsic-size: auto calc(297mm * var(--scale) + 3.5rem); }
+.thanks-card .open { display: block; height: auto; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; }
+.thanks-card .sheet { --scale: inherit; box-shadow: inset 0 0 0 1px var(--line); }
+.thanks-card .open:hover { outline: 2px solid var(--accent); outline-offset: 2px; }
+.thanks-card label { display: flex; align-items: center; gap: .5rem; margin-top: .375rem; font-size: .8125rem; font-weight: 600; overflow-wrap: anywhere; }
+.thanks-card.off .open { opacity: .35; }
+
+.thanks-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: .375rem .75rem; }
+.form .thanks-stats label { display: flex; align-items: center; gap: .5rem; font-weight: 400; }
+.thanks-stats label:has(:disabled) { opacity: .5; }
+.toast { display: flex; align-items: flex-start; gap: .75rem; white-space: pre-line; }
+.toast span { min-width: 0; }
+.toast button { flex: none; }
+.wordings { display: grid; gap: .5rem; }
+.wordings .choice { display: grid; gap: .25rem; justify-items: start; }
+.wordings .tabs { flex-wrap: wrap; max-width: 100%; }
+.wording { display: block; height: auto; padding: .625rem .75rem; text-align: start; font-weight: 400; line-height: 1.45; white-space: normal; }
+.wording[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); }

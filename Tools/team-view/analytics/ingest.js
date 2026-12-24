@@ -3,12 +3,16 @@
 const { execFile } = require('child_process');
 const path = require('path');
 
-function git(repo, args, opts = {}) {
+function git(repo, args, { input, ...opts } = {}) {
   return new Promise((resolve, reject) => {
-    execFile('git', ['-C', repo, ...args], { maxBuffer: 1024 * 1024 * 1024, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' }, ...opts }, (err, stdout, stderr) => {
+    const child = execFile('git', ['-C', repo, ...args], { maxBuffer: 1024 * 1024 * 1024, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' }, ...opts }, (err, stdout, stderr) => {
       if (err) reject(new Error(`git ${args[0]} failed in ${path.basename(repo)}: ${(stderr || err.message).trim().split('\n')[0]}`));
       else resolve(stdout);
     });
+    if (input != null) {
+      child.stdin.on('error', reject);
+      child.stdin.end(input);
+    }
   });
 }
 
@@ -55,7 +59,7 @@ function parseLog(out, branch) {
   for (const rec of out.split('\x1e')) {
     if (!rec.trim()) continue;
     const end = rec.indexOf('\x1d');
-    const [hash, parents, authorName, authorEmail, committerName, committerEmail, authorDate, commitDate, subject, body] = rec.slice(0, end).split('\x1f');
+    const [hash, parents, authorName, authorEmail, committerName, committerEmail, authorDate, commitDate, subject, body, source] = rec.slice(0, end).split('\x1f');
     const files = new Map();
     for (const line of rec.slice(end + 1).split('\n')) {
       if (!line) continue;
@@ -71,7 +75,7 @@ function parseLog(out, branch) {
     const co = [...(body || '').matchAll(/^Co-authored-by:\s*(.+?)\s*<([^>]+)>\s*$/gim)].map((m) => [m[1], m[2]]);
     commits.push({
       hash, parents: parents ? parents.split(' ') : [], authorName, authorEmail, committerName, committerEmail, authorDate, commitDate,
-      subject: redact(subject), body: redact((body || '').trim()), branch, files: [...files.values()], coauthors: co,
+      subject: redact(subject), body: redact((body || '').trim()), branch: branch ?? source?.replace(/^refs\/(heads|remotes)\//, ''), files: [...files.values()], coauthors: co,
     });
   }
   return commits;
@@ -101,7 +105,7 @@ async function syncRepo(store, repoRow, { branches, since, progress = () => {} }
     const tip = (await git(repo, ['rev-parse', '--verify', `${b}^{commit}`])).trim();
     tips[b] = tip;
     if (known.includes(tip)) continue;
-    const args = ['log', b, '-M', '--numstat', '--summary', `--format=${FORMAT}`];
+    const args = ['log', tip, '-M', '--numstat', '--summary', `--format=${FORMAT}`];
     if (known.length) args.push('--not', ...known);
     else if (since) args.push(`--since=${since}`);
     const commits = parseLog(await git(repo, args), b);

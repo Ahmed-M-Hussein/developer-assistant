@@ -37,7 +37,7 @@ const avatar = (name) => el('span', { class: 'avatar', style: `background:${colo
 const who = (name, onClick) => el(onClick ? 'button' : 'span', { class: onClick ? 'who link' : 'who', type: onClick ? 'button' : null, onclick: onClick }, avatar(name), name);
 const pill = (text, cls = '') => el('span', { class: `pill ${cls}` }, text);
 const toast = (msg) => { const t = el('div', { class: 'toast-ok', role: 'status' }, msg); document.body.append(t); setTimeout(() => t.remove(), 2600); };
-const errToast = (msg) => { const t = el('div', { class: 'toast', role: 'alert' }, msg); document.body.append(t); setTimeout(() => t.remove(), 6000); };
+const errToast = (msg) => { const t = el('div', { class: 'toast', role: 'alert' }, el('span', {}, msg), el('button', { type: 'button', onclick: () => t.remove() }, 'Dismiss')); document.body.append(t); setTimeout(() => t.remove(), 12000); };
 const debounce = (f, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => f(...a), ms); }; };
 
 // Change against the previous value. good: 1 = up is better, -1 = down is better, 0 = neither.
@@ -199,8 +199,8 @@ const caveat = (text) => el('p', { class: 'note' }, '⚠︎ ', text);
 
 // ---------- state
 const NAV = [
-  { items: [['overview', 'Overview'], ['actions', 'Action Center'], ['members', 'Team Members'], ['reviews', 'Performance Reviews'], ['reports', 'Reports']] },
-  { group: 'Team Activity', items: [['profile', 'Member Profiles'], ['compare', 'Compare Contributions'], ['trends', 'Activity Trends'], ['types', 'Contribution Types'], ['commits', 'Commits'], ['changes', 'Code Changes'], ['collaboration', 'Collaboration']] },
+  { items: [['overview', 'Overview'], ['actions', 'Action Center'], ['members', 'Team Members'], ['reviews', 'Performance Reviews'], ['reports', 'Reports'], ['thanks', 'Thank-You Pages']] },
+  { group: 'Team Activity', items: [['branches', 'Open Branches'], ['profile', 'Member Profiles'], ['compare', 'Compare Contributions'], ['trends', 'Activity Trends'], ['types', 'Contribution Types'], ['commits', 'Commits'], ['changes', 'Code Changes'], ['collaboration', 'Collaboration']] },
   { group: 'Code Health', items: [['ownership', 'Code Ownership'], ['knowledge', 'Knowledge Distribution'], ['bus', 'Bus Factor'], ['repositories', 'Repositories'], ['modules', 'Modules'], ['hotspots', 'File Hotspots'], ['risks', 'Technical Risks'], ['churn', 'Code Churn'], ['bugfix', 'Bug-Fix Indicators'], ['reverts', 'Reverts'], ['testing', 'Testing'], ['docs', 'Documentation']] },
   { group: 'Settings', items: [['s-repos', 'Git Repositories'], ['s-team', 'Roles and Teams'], ['s-identity', 'Identity Mapping'], ['s-exclude', 'Exclusion Rules'], ['s-metrics', 'Metric Configuration'], ['s-alerts', 'Alert Thresholds'], ['s-sync', 'Data Synchronization'], ['s-security', 'Security and Audit'], ['dictionary', 'Metric Dictionary']] },
 ];
@@ -332,20 +332,26 @@ async function refreshStatus() {
   setStatus();
   buildFilters();
 }
-async function runSync(full) {
+function showSyncProgress(p) {
   const pr = $('progress');
-  pr.hidden = false; pr.querySelector('span').textContent = 'Starting…'; pr.querySelector('i').style.width = '0';
-  $('syncBtn').disabled = true;
-  try {
-    const res = await call('ta.sync', { full });
-    const errs = res.filter((r) => r.error);
-    if (errs.length) errToast(errs.map((r) => `${r.repo}: ${r.error}`).join('\n'));
-    else toast(`Synced: ${res.map((r) => `${r.repo} +${n(r.added)}`).join(', ')}`);
-    await refreshStatus();
-    render();
-  } catch (e) { errToast(e.message); } finally { pr.hidden = true; $('syncBtn').disabled = false; }
+  pr.hidden = false;
+  pr.querySelector('span').textContent = p.text;
+  pr.querySelector('i').style.width = `${Math.round((p.frac || 0) * 100)}%`;
 }
-window.api.onTaProgress((p) => { const pr = $('progress'); pr.hidden = p.frac >= 1; pr.querySelector('span').textContent = p.text; pr.querySelector('i').style.width = `${Math.round((p.frac || 0) * 100)}%`; });
+window.api.onProgress(showSyncProgress);
+async function runSync(full, branchScope) {
+  if ($('syncBtn').disabled) return;
+  $('syncBtn').disabled = true;
+  localStorage.removeItem('dismissed-warnings');
+  showSyncProgress({ text: 'Starting…' });
+  try {
+    const res = await call('sync', { full, branchScope });
+    if (res.warnings.length) errToast(res.warnings.join('\n'));
+    else toast('Release Stats and Team Analytics updated.');
+    await refreshStatus();
+    await render();
+  } catch (e) { errToast(e.message); } finally { $('progress').hidden = true; $('syncBtn').disabled = false; }
+}
 
 function setupSearch() {
   const box = $('search'), res = $('searchResults');
@@ -428,7 +434,7 @@ function parseHash() {
 async function render() {
   route = parseHash();
   markNav();
-  const showScope = !route.page.startsWith('s-') && route.page !== 'dictionary';
+  const showScope = !route.page.startsWith('s-') && !['dictionary', 'thanks', 'branches'].includes(route.page);
   $('scopebar').hidden = !showScope;
   $('filterbar').hidden = !showScope || $('filtersToggle').getAttribute('aria-expanded') === 'false';
   syncDateUi();
@@ -453,9 +459,37 @@ const noData = () => {
   const ready = status.configured.length > 0;
   return emptyState(ready ? 'Sync your repositories' : 'Start with a Git repository',
     ready ? 'Read commit history from your configured branches to see team activity and prepare reviews.' : 'Add a local clone to see team activity, code ownership, and review evidence.',
-    el('button', { type: 'button', class: 'primary', onclick: () => ready ? runSync(false) : go('s-repos') }, ready ? 'Sync Repositories' : 'Add Repository'),
+    el('button', { type: 'button', class: 'primary', onclick: () => ready ? runSync(false) : go('s-repos') }, ready ? 'Sync all' : 'Add Repository'),
     el('button', { type: 'button', onclick: () => setDemo(true) }, 'Try Sample Data'));
 };
+function branchSyncCard() {
+  const s = status.settings;
+  const current = s.allBranches ? 'all' : s.includeOpen ? 'open' : 'configured';
+  const mode = el('select', { 'aria-label': 'Branch scope' },
+    [['configured', 'Configured branches only'], ['all', 'Sync all branches'], ['open', 'Include open branches']].map(([value, label]) =>
+      el('option', { value, selected: value === current }, label)));
+  const days = el('input', { type: 'number', min: '0', max: '365000', step: '1', required: true, style: 'width:7rem', 'aria-label': 'Branch activity limit in days' });
+  const limit = el('label', { class: 'check-field' }, 'Active within', days, 'days');
+  const description = el('p', { class: 'note' });
+  const update = () => {
+    limit.hidden = mode.value === 'configured';
+    days.value = mode.value === current ? s.branchDays ?? (current === 'open' ? 90 : 0) : 0;
+    description.textContent = mode.value === 'configured' ? 'Reads the branches listed for each repository.' :
+      (mode.value === 'all' ? 'Includes every local and remote branch.' : 'Adds unmerged feature branches to your configured branches.') +
+      ' Enter 0 for no limit. A positive number limits extra branches by their latest commit. Configured branches always sync.';
+  };
+  mode.onchange = update;
+  update();
+  const save = el('button', { type: 'button', class: 'primary', onclick: async () => {
+    if (!days.reportValidity()) return;
+    save.disabled = true;
+    try { await runSync(false, { mode: mode.value, days: days.valueAsNumber }); }
+    finally { save.disabled = false; }
+  } }, 'Save and sync');
+  return el('div', { class: 'card form' }, el('h4', {}, 'Branch sync'),
+    el('div', { class: 'btns' }, mode, limit, save), description,
+    el('p', { class: 'note' }, 'Applies to Team Analytics across all repositories. Release Stats keeps its selected branches.'));
+}
 async function setDemo(on) { await call('ta.settings', { demo: on }); await refreshStatus(); render(); }
 
 // ---------- pages
@@ -559,7 +593,7 @@ const PAGES = {
     const bySection = {};
     for (const x of p.summary) (bySection[x.section] = bySection[x.section] || []).push(x);
     return [
-      head(p.dev, `Profile from git history, ${fdate(sc.from)} – ${fdate(sc.to)}. Compare with this person's own earlier periods first.`, picker, el('button', { type: 'button', onclick: () => go('compare', { kind: 'developer', names: dev }) }, 'Compare'), el('button', { type: 'button', onclick: () => go('reviews', { dev }) }, 'Prepare review')),
+      head(p.dev, `Profile from git history, ${fdate(sc.from)} – ${fdate(sc.to)}. Compare with this person's own earlier periods first.`, picker, el('button', { type: 'button', onclick: () => go('compare', { kind: 'developer', names: dev }) }, 'Compare'), el('button', { type: 'button', onclick: () => go('reviews', { dev }) }, 'Prepare review'), el('button', { type: 'button', onclick: () => go('thanks', { dev }) }, 'Thank-you page')),
       sec('A. General', null, el('div', { class: 'cols' },
         card('Identity', null, el('p', {}, el('strong', {}, 'First seen '), fdate(p.first), ' · ', el('strong', {}, 'last seen '), fdate(p.last)),
           el('p', { class: 'note' }, 'Emails: ', p.emails.map((e) => `${e.email} (${e.commits})`).join(', ')), el('p', { class: 'note' }, 'Names in git: ', p.names.map((e) => `${e.name} (${e.commits})`).join(', ')),
@@ -853,6 +887,38 @@ const PAGES = {
     ];
   },
 
+  // Unmerged branches from git. Needs no server account, so it cannot tell which branches have a pull request.
+  async branches(arg) {
+    const days = +(arg.days ?? 30), update = arg.update === '1';
+    if (update) history.replaceState(null, '', `#branches?days=${days}`); // a later refresh should not contact the server again
+    const v = await call('ta.branches', { days, update });
+    const period = el('select', { 'aria-label': 'Active within', style: 'font:inherit', onchange: (e) => go('branches', { days: e.target.value }) }, [[0, 'All time'], [14, 'Last 14 days'], [30, 'Last 30 days'], [90, 'Last 90 days'], [180, 'Last 180 days'], [365, 'Last 365 days']].map(([d, l]) => el('option', { value: d, selected: d === days }, l)));
+    const top = head('Open Branches', 'Work not merged into the main branch yet, read from git. A branch may or may not have a pull request; git does not record that.', period,
+      v.demo ? null : el('button', { type: 'button', onclick: () => go('branches', { days, update: 1 }) }, 'Update from server'));
+    if (v.demo) return [top, emptyState('Not available with sample data', 'Open branches come from your own repositories.', el('button', { type: 'button', class: 'primary', onclick: () => setDemo(false) }, 'Use my repositories'))];
+    if (!v.repos.length) return [top, emptyState('Start with a Git repository', 'Add a local clone to see its open branches.', el('button', { type: 'button', class: 'primary', onclick: () => go('s-repos') }, 'Add Repository'))];
+    const today = iso(new Date()), idle = (r) => Math.max(0, daysBetween(r.last, today));
+    const ago = (k) => (k === 0 ? 'Today' : k === 1 ? 'Yesterday' : `${k} days ago`);
+    const STATES = { clean: ['Merges cleanly', 'ok'], conflict: ['Conflicts with main', 'high'], unknown: ['Not checked', ''] };
+    const count = (f) => v.list.filter(f).length;
+    return [
+      top,
+      ...v.errors.map((e) => el('p', { class: 'note', role: 'alert' }, e)),
+      el('div', { class: 'grid' }, stat('Open branches', n(v.list.length)), stat('People with open work', n(new Set(v.list.flatMap((b) => [b.dev, ...b.others])).size)), stat('Conflict with main', n(count((b) => b.state === 'conflict'))), stat('Quiet for a week or more', n(count((b) => idle(b) >= 7)))),
+      table([
+        { k: 'branch', h: 'Branch', l: true, wrap: true, s: (r) => `${r.branch} ${r.subject}`, v: (r) => el('span', {}, el('b', {}, r.branch), el('br'), el('span', { class: 'note' }, r.subject)) },
+        { k: 'dev', h: 'Developer', l: true, s: (r) => [r.dev, ...r.others].join(' '), v: (r) => el('span', {}, who(r.dev), r.others.length ? el('span', { class: 'note', title: r.others.join(', ') }, ` +${r.others.length}`) : null) },
+        { k: 'repo', h: 'Repository', l: true },
+        { k: 'commits', h: 'Commits', title: 'Commits not on the main branch, without merges' },
+        { k: 'first', h: 'First commit', v: (r) => fdate(r.first) },
+        { k: 'last', h: 'Last commit', v: (r) => el('span', { title: fdate(r.last) }, ago(idle(r))) },
+        { k: 'state', h: 'Merge check', l: true, s: (r) => STATES[r.state][0], v: (r) => pill(...STATES[r.state]) },
+      ], v.list, { key: 'last', search: 'Find a branch, person or repository', empty: 'No open branches in this period.' }),
+      v.landed ? el('p', { class: 'note' }, `${v.landed} ${v.landed === 1 ? 'branch is' : 'branches are'} hidden because their changes are already in the main branch.`) : null,
+      caveat(`${v.checked ? 'Branches deleted on the server are left out.' : 'Based on your last fetch, so new branches may be missing and deleted ones may still show. Select Update from server to refresh.'} Compared with ${v.repos.map((r) => `${r.main} (${r.name})`).join(', ')}. Release branches are left out.`),
+    ];
+  },
+
   async collaboration() {
     const empty = noData(); if (empty) return empty;
     const v = await view('collaboration');
@@ -1063,6 +1129,15 @@ const PAGES = {
     ];
   },
 
+  // Thank-you pages. Without a developer: everyone's page with the shared settings. With one: that person's words.
+  async thanks(arg) {
+    const empty = noData(); if (empty) return empty;
+    const v = await call('ta.view', { page: 'thanks', arg });
+    if (!v.dev) return [head('Thank-You Pages', 'One A4 page for each developer, drawn from their own year of commits.'), emptyState('No commits yet', 'Sync your repositories to create thank-you pages.')];
+    if (arg.dev && arg.dev !== v.dev) { errToast(`${arg.dev} has no commits in ${v.year}.`); arg = { year: v.year }; }
+    return arg.dev ? thanksEditor(v) : thanksAll(v);
+  },
+
   async dictionary() {
     const v = await view('dictionary');
     let cat = '';
@@ -1088,8 +1163,9 @@ const PAGES = {
           el('button', { type: 'button', class: 'danger', onclick: async () => { const cfg = await call('config'); await call('saveRepos', cfg.repos.filter((x) => x.path !== r.path)); await refreshStatus(); toast('Removed. Its data is deleted on the next sync.'); render(); } }, 'Remove')));
     }) : [emptyState('No repositories', 'Add a local clone. Only read-only git commands are used.')]));
     draw();
-    return [head('Git Repositories', 'Repositories are shared with Year overview. Branches: which branches to read (comma separated); a commit on several branches is counted once.'),
-      el('div', { class: 'btns' }, el('button', { type: 'button', class: 'primary', onclick: async () => { try { const r = await call('addRepo'); if (!r) return; const cfg = await call('config'); if (cfg.repos.some((x) => x.path === r.path)) return toast('Already added.'); await call('saveRepos', [...cfg.repos, r]); await refreshStatus(); render(); } catch (e) { errToast(e.message); } } }, 'Add repository'), el('button', { type: 'button', onclick: () => runSync(false) }, 'Sync now')), box];
+    return [head('Git Repositories', 'Repositories are shared with Release Stats. Branches: which branches to read (comma separated); a commit on several branches is counted once.'),
+      el('p', { class: 'note' }, 'To read all or open branches, use ', el('a', { class: 'link', href: '#s-sync' }, 'Data Synchronization'), '.'),
+      el('div', { class: 'btns' }, el('button', { type: 'button', class: 'primary', onclick: async () => { try { const r = await call('addRepo'); if (!r) return; const cfg = await call('config'); if (cfg.repos.some((x) => x.path === r.path)) return toast('Already added.'); await call('saveRepos', [...cfg.repos, r]); await refreshStatus(); render(); } catch (e) { errToast(e.message); } } }, 'Add repository'), el('button', { type: 'button', onclick: () => runSync(false) }, 'Sync all')), box];
   },
 
   async 's-team'() {
@@ -1138,7 +1214,7 @@ const PAGES = {
     const ids = { ...(status.settings.identities || {}) };
     const bots = [...(status.settings.bots || [])];
     const datalist = el('datalist', { id: 'devlist' }, status.options.devs.map((d) => el('option', { value: d })));
-    return [head('Identity Mapping', 'Each git name and email, and the developer it counts as. Map several emails to one person; mark build accounts as bots. Year overview\'s name aliases apply too, and a repository\'s .mailmap is applied by git first.'),
+    return [head('Identity Mapping', 'Each git name and email, and the developer it counts as. Map several emails to one person; mark build accounts as bots. Release Stats\'s name aliases apply too, and a repository\'s .mailmap is applied by git first.'),
       datalist,
       el('div', { class: 'btns' }, el('button', { type: 'button', class: 'primary', onclick: async () => { await call('ta.settings', { identities: ids, bots }); await refreshStatus(); toast('Identity mapping saved.'); render(); } }, 'Save mapping')),
       table([{ k: 'name', h: 'Name in git', l: true }, { k: 'email', h: 'Email', l: true, v: (r) => el('span', { class: 'mono' }, r.email) }, { k: 'commits', h: 'Commits' }, { k: 'last', h: 'Last', v: (r) => fdate(r.last) },
@@ -1202,10 +1278,11 @@ const PAGES = {
   async 's-sync'() {
     const st = status;
     const ret = el('input', { type: 'number', min: 0, value: st.settings.retentionYears || 0, style: 'width:6rem' });
-    return [head('Data Synchronization', 'Read Git history from the branches configured for Team Analytics.', el('a', { class: 'link', href: '#s-repos' }, 'Git Repositories')),
+    return [head('Data Synchronization', 'Sync updates both Release Stats and Team Analytics.', el('a', { class: 'link', href: '#s-repos' }, 'Git Repositories')),
       el('div', { class: 'grid' }, stat('Commits stored', n(st.commits)), stat('First commit', fdate(st.range && st.range.first)), stat('Last commit', fdate(st.range && st.range.last)), stat('Repositories', n(st.repos.length))),
+      branchSyncCard(),
       el('div', { class: 'card form' }, el('h4', {}, 'Update Git History'), el('p', { class: 'note' }, 'Sync reads new commits. Use a full resync after changing the history start date or to rebuild the stored history.'),
-        el('div', { class: 'btns' }, el('button', { type: 'button', class: 'primary', onclick: () => runSync(false) }, 'Sync New Commits'), el('button', { type: 'button', onclick: () => runSync(true) }, 'Full Resync'))),
+        el('div', { class: 'btns' }, el('button', { type: 'button', class: 'primary', onclick: () => runSync(false) }, 'Sync all'), el('button', { type: 'button', onclick: () => runSync(true) }, 'Full Resync'))),
       el('div', { class: 'card form' }, el('h4', {}, 'Local Storage'),
         el('label', {}, 'Data Retention (years)', ret, el('span', { class: 'note' }, 'Commits older than this are deleted after each sync. Enter 0 to keep everything.')),
         el('div', { class: 'btns' }, el('button', { type: 'button', onclick: async () => { await call('ta.settings', { retentionYears: +ret.value || 0 }); await refreshStatus(); toast('Retention settings saved.'); } }, 'Save Retention'),
@@ -1259,6 +1336,243 @@ function unlockForm() {
 function summaryCards(lines) {
   return el('div', { class: 'cols' }, lines.map((l) => card(l.question, null, l.answers.length ? el('ul', { style: 'padding-left:1rem;list-style:disc;display:grid;gap:.25rem;font-size:.8125rem' }, l.answers.map((a) => el('li', {}, a))) : el('p', { class: 'note' }, 'Nothing measured.'))));
 }
+// ---------- thank-you pages
+// The lead's text is kept on this computer: one shared message, plus messages and facts edited for one person.
+function thanksDraft(v) {
+  const D = { template: 'laurel', size: 'medium', from: '', role: '', message: v.message, messages: {}, facts: {}, tone: '', opening: '', stats: null, statsBy: {}, skip: [] };
+  try { Object.assign(D, JSON.parse(localStorage.getItem('ta-thanks') || '{}')); } catch { /* default */ }
+  if (!D.mode) D.mode = D.message === v.message ? 'auto' : 'shared';
+  if (!v.templates.some(([id]) => id === D.template)) D.template = 'laurel';
+  const category = () => v.templates.find(([id]) => id === D.template)[2];
+  const factsKey = (dev) => `${v.year}|${dev}`;
+  // Migrate earlier drafts when their developer first appears in a selected year.
+  for (const dev of v.devs) {
+    if (Object.hasOwn(D.messages, dev)) {
+      D.messages[factsKey(dev)] ??= D.messages[dev];
+      delete D.messages[dev];
+    }
+    const key = factsKey(dev);
+    if (typeof D.messages[key] === 'string') D.messages[key] = { [category()]: D.messages[key] };
+  }
+  const today = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  return {
+    D,
+    save: () => { try { localStorage.setItem('ta-thanks', JSON.stringify(D)); } catch { errToast('Your text could not be saved on this computer.'); } },
+    factsKey, category,
+    pageOf: (dev) => ({ dev, given: { personal: D.messages[factsKey(dev)], message: D.mode === 'shared' ? D.message : undefined, tone: D.tone, opening: D.opening, facts: D.facts[factsKey(dev)], stats: D.statsBy[factsKey(dev)] ?? D.stats ?? undefined, from: D.from, role: D.role, date: today } }),
+  };
+}
+// Pages are drawn in shadow roots so their print styles stay out of the app.
+function thanksSheet(v, label) {
+  const node = el('div', { class: 'sheet', role: 'img', 'aria-label': label });
+  const root = node.attachShadow({ mode: 'open' });
+  return { node, draw: (html) => { root.innerHTML = `<style>${v.css}</style>${html}`; } };
+}
+function thanksDesigns(v, { D, save }, onPick) {
+  const items = v.templates.map(([id, label, group]) => {
+    const sheet = thanksSheet(v, label);
+    return { id, group, sheet, button: el('button', { type: 'button', class: 'thumb', 'aria-pressed': String(id === D.template), onclick: () => { D.template = id; save(); mark(); onPick(); } }, sheet.node, el('span', {}, label)) };
+  });
+  const groups = [...new Set(items.map((t) => t.group))];
+  const strip = el('div', { class: 'thumbs' });
+  const tabs = el('div', { class: 'tabs small', role: 'group', 'aria-label': 'Design category' });
+  const mark = () => {
+    const active = items.find((t) => t.id === D.template).group;
+    for (const tab of tabs.children) tab.setAttribute('aria-pressed', String(tab.textContent === active));
+    for (const t of items) t.button.setAttribute('aria-pressed', String(t.id === D.template));
+    if (!strip.contains(items.find((t) => t.id === D.template).button)) {
+      strip.replaceChildren(...items.filter((t) => t.group === active).map((t) => t.button));
+    }
+  };
+  for (const group of groups) {
+    tabs.append(el('button', { type: 'button', onclick: () => {
+      const designs = items.filter((t) => t.group === group);
+      if (!designs.some((t) => t.id === D.template)) designs[0].button.click();
+    } }, group));
+  }
+  mark();
+  return {
+    node: el('div', { class: 'thumb-groups' }, tabs, strip),
+    draw: (html) => items.forEach((t) => t.sheet.draw(html[t.id])),
+  };
+}
+// Statistics to print. values: one developer's counts; a count of zero is never printed.
+function thanksStats(v, chosen, onChange, values) {
+  return el('div', { class: 'thanks-stats' }, v.statistics.map(([key, label]) => el('label', {},
+    el('input', { type: 'checkbox', checked: chosen.includes(key) && values?.[key] !== 0, disabled: values?.[key] === 0, onchange: (e) => { chosen = e.target.checked ? [...chosen, key] : chosen.filter((k) => k !== key); onChange(chosen); } }),
+    values ? el('b', {}, n(values[key])) : null, el('span', {}, label))));
+}
+const thanksSigner = (v, { D }, edited) => {
+  const field = (label, key, placeholder) => el('label', {}, label, el('input', { type: 'text', maxlength: v.limits.name, dir: 'auto', value: D[key], placeholder, oninput: (e) => { D[key] = e.target.value; edited(); } }));
+  const opening = el('input', { type: 'text', maxlength: v.limits.opening, dir: 'auto', value: D.opening, placeholder: 'From the design', list: 'openings', oninput: (e) => { D.opening = e.target.value; edited(); } });
+  return el('div', { class: 'form' }, el('label', {}, 'Opening line above the name', opening), el('datalist', { id: 'openings' }, v.openings.map((o) => el('option', { value: o }))),
+    el('div', { class: 'row2' }, field('Signed by', 'from', 'Your name'), field('Your title', 'role', 'Engineering Manager')));
+};
+async function generateThanks(v, template, pages, button) {
+  button.disabled = true;
+  try {
+    const f = await call('ta.thanksExport', { year: v.year, template, pages });
+    if (f) toast(`Saved ${f.split('/').pop()}`);
+  } catch (e) { errToast(e.message); } finally { button.disabled = false; }
+}
+// Runs the newest request only, so quick typing never shows an older result.
+function thanksDrawer(draw) {
+  let seq = 0;
+  return async () => { const mine = ++seq; try { await draw(() => mine === seq); } catch (e) { if (mine === seq) errToast(e.message); } };
+}
+
+function thanksAll(v) {
+  const draft = thanksDraft(v), { D, save, pageOf } = draft;
+  const included = () => v.devs.filter((d) => !D.skip.includes(d));
+  const cards = v.devs.map((dev) => {
+    const sheet = thanksSheet(v, `Thank-you page for ${dev}`);
+    const caption = el('span', { class: 'note' });
+    const box = el('input', { type: 'checkbox', checked: !D.skip.includes(dev), onchange: (e) => { D.skip = D.skip.filter((d) => d !== dev); if (!e.target.checked) D.skip.push(dev); save(); count(); } });
+    const node = el('div', { class: 'thanks-card' },
+      el('button', { type: 'button', class: 'open', 'aria-label': `Edit ${dev}'s page`, onclick: () => go('thanks', { dev, year: v.year }) }, sheet.node),
+      el('label', {}, box, el('span', {}, dev)), caption);
+    return { dev, node, box, sheet, caption };
+  });
+  const generate = el('button', { type: 'button', class: 'primary', onclick: () => generateThanks(v, D.template, included().map(pageOf), generate).then(count) });
+  const all = el('button', { type: 'button', onclick: () => { const on = included().length < v.devs.length; D.skip = on ? D.skip.filter((d) => !v.devs.includes(d)) : [...new Set([...D.skip, ...v.devs])]; save(); count(); } });
+  const count = () => {
+    const k = included().length;
+    generate.textContent = k === 1 ? 'Generate 1 Page' : `Generate ${k} Pages`;
+    generate.disabled = !k;
+    all.textContent = k < v.devs.length ? 'Select all' : 'Clear selection';
+    for (const c of cards) {
+      c.caption.textContent = D.messages[draft.factsKey(c.dev)]?.[draft.category()] != null ? 'Personal message' : D.mode === 'auto' ? 'From evaluation' : 'Shared message';
+      c.box.checked = !D.skip.includes(c.dev); c.node.classList.toggle('off', !c.box.checked);
+    }
+  };
+  const designs = thanksDesigns(v, draft, () => { count(); draw(); });
+  const draw = thanksDrawer(async (current) => {
+    const [samples, pages] = await Promise.all([
+      call('ta.thanksPreview', { year: v.year, pages: [pageOf(v.devs[0])] }),
+      call('ta.thanksPreview', { year: v.year, pages: v.devs.map(pageOf), template: D.template }),
+    ]);
+    if (!current()) return;
+    designs.draw(samples[0]);
+    cards.forEach((c, i) => c.sheet.draw(pages[i][D.template]));
+  });
+  const redraw = debounce(draw, 300);
+  const edited = () => { save(); redraw(); };
+  const shared = el('textarea', { rows: 4, maxlength: v.limits.message, dir: 'auto', value: D.message, hidden: D.mode !== 'shared', oninput: (e) => { D.message = e.target.value; edited(); } });
+  const tone = el('label', { hidden: D.mode === 'shared' }, 'Way of saying it', el('select', { onchange: (e) => { D.tone = e.target.value; edited(); } },
+    [['', 'Match the design'], ...v.tones].map(([id, label]) => el('option', { value: id, selected: id === D.tone }, label))));
+  const mode = el('select', { onchange: (e) => {
+    D.mode = e.target.value;
+    shared.hidden = D.mode !== 'shared';
+    tone.hidden = D.mode === 'shared';
+    count();
+    edited();
+  } }, el('option', { value: 'auto', selected: D.mode === 'auto' }, 'Personalize from evaluation'),
+  el('option', { value: 'shared', selected: D.mode === 'shared' }, 'Use a shared message'));
+  const FIRST = v.statistics.slice(0, 4).map(([key]) => key);
+  const picker = el('div', { hidden: !D.stats });
+  const drawPicker = () => { picker.hidden = !D.stats; picker.replaceChildren(D.stats ? thanksStats(v, D.stats, (keys) => { D.stats = keys; edited(); }) : ''); };
+  drawPicker();
+  const statsMode = el('select', { onchange: (e) => { D.stats = e.target.value === 'shared' ? FIRST : null; drawPicker(); edited(); } },
+    el('option', { value: 'auto', selected: !D.stats }, 'Each person’s top 4'), el('option', { value: 'shared', selected: !!D.stats }, 'Same statistics for everyone'));
+  const grid = el('div', { class: 'thanks-grid', 'data-size': D.size }, cards.map((c) => c.node));
+  const size = el('select', { onchange: (e) => { D.size = e.target.value; grid.dataset.size = D.size; save(); } }, [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']].map(([id, label]) => el('option', { value: id, selected: id === D.size }, label)));
+  count();
+  draw();
+  return [
+    head('Thank-You Pages', 'One A4 page for each developer, drawn from their own year of commits. Set the design and message, check every page, then generate one PDF.', generate),
+    designs.node,
+    el('div', { class: 'card form thanks-settings' },
+      el('div', { class: 'form' }, el('label', {}, 'Default message', mode), shared, tone,
+        el('p', { class: 'note' }, 'Drafts name each developer’s recurring work, and the wording varies from person to person. Open a page to pick another wording or write your own.'),
+        el('label', {}, 'Statistics', statsMode), picker,
+        el('p', { class: 'note' }, 'The top 4 are the counts where each person stands highest in the team. Counts of zero are left out.')),
+      el('div', { class: 'form' }, thanksSigner(v, draft, edited),
+        el('div', { class: 'row2' },
+          el('label', {}, 'Year', el('select', { onchange: (e) => go('thanks', { year: e.target.value }) }, v.years.map((y) => el('option', { value: y, selected: y === v.year }, y)))),
+          el('label', {}, 'Preview size', size)))),
+    el('section', { class: 'sec' }, el('div', { class: 'thanks-bar' }, el('h3', {}, v.devs.length === 1 ? '1 developer' : `${v.devs.length} developers`), all),
+      el('p', { class: 'note' }, 'Select a page to write a personal message or choose its statistics. Clear a checkbox to leave someone out of the PDF.'), grid),
+  ];
+}
+
+function thanksEditor(v) {
+  const draft = thanksDraft(v), { D, save, pageOf } = draft, key = draft.factsKey(v.dev);
+  const big = thanksSheet(v, `Thank-you page for ${v.dev}`);
+  let html = {};
+  const show = () => big.draw(html[D.template] || '');
+  const category = draft.category;
+  const automatic = () => pageOf(v.dev).given.message ?? v.suggestions[category()][0].tones[D.tone]?.[v.variant] ?? v.suggestions[category()][0].text;
+  const currentText = () => D.messages[key]?.[category()] ?? automatic();
+  const designs = thanksDesigns(v, draft, () => {
+    updateMessage();
+    show();
+  });
+  const draw = thanksDrawer(async (current) => {
+    const [r] = await call('ta.thanksPreview', { year: v.year, pages: [pageOf(v.dev)] });
+    if (!current()) return;
+    html = r;
+    designs.draw(html);
+    show();
+  });
+  const redraw = debounce(draw, 200);
+  const edited = () => { save(); redraw(); };
+  const personalize = (text) => {
+    D.messages[key] ??= {};
+    D.messages[key][category()] = text;
+    edited();
+  };
+  const message = el('textarea', { rows: 5, maxlength: v.limits.message, dir: 'auto', oninput: (e) => personalize(e.target.value) });
+  // Three choices: what to thank for, the tone, and the exact wording.
+  let focus = 0, tone = '';
+  const options = el('div', { class: 'wordings' });
+  const choose = (label, items, current, pick) => el('div', { class: 'choice' }, el('span', { class: 'note' }, label),
+    el('div', { class: 'tabs small', role: 'group', 'aria-label': label }, items.map(([id, text]) => el('button', { type: 'button', 'aria-pressed': String(id === current), onclick: () => { pick(id); drawOptions(); } }, text))));
+  const mark = () => { for (const b of options.querySelectorAll('.wording')) b.setAttribute('aria-pressed', String(b.textContent === message.value)); };
+  const drawOptions = () => {
+    const topics = v.suggestions[category()], used = tone || D.tone || v.categoryTone[category()];
+    options.replaceChildren(
+      topics.length > 1 ? choose('Thank them for', topics.map(({ label }, i) => [i, label]), focus, (i) => { focus = i; }) : '',
+      choose('Way of saying it', v.tones, used, (id) => { tone = id; }),
+      ...[...new Set(topics[focus].tones[used])].map((text) => el('button', { type: 'button', class: 'wording', dir: 'auto', onclick: () => { message.value = text; personalize(text); mark(); } }, text)),
+      el('div', { class: 'btns' }, el('button', { type: 'button', onclick: () => {
+        if (D.messages[key]) delete D.messages[key][category()];
+        message.value = currentText();
+        edited();
+        mark();
+      } }, D.mode === 'auto' ? 'Restore automatic message' : 'Use shared message')));
+    mark();
+  };
+  message.addEventListener('input', mark);
+  const updateMessage = () => { message.value = currentText(); focus = 0; tone = ''; drawOptions(); };
+  updateMessage();
+  const stats = el('div');
+  const drawStats = () => stats.replaceChildren(thanksStats(v, pageOf(v.dev).given.stats ?? v.stats.top, (keys) => { D.statsBy[key] = keys; edited(); }, v.stats.values));
+  drawStats();
+  const facts = el('textarea', { rows: 3, dir: 'auto', value: (D.facts[key] || []).join('\n'), oninput: (e) => { D.facts[key] = e.target.value.split('\n'); edited(); } });
+  const generate = el('button', { type: 'button', class: 'primary', onclick: () => generateThanks(v, D.template, [pageOf(v.dev)], generate) }, 'Generate Page');
+  draw();
+  return [
+    head(v.dev, 'The message, statistics and extra lines are used only on this page. The design, opening line and signature apply to everyone.', el('button', { type: 'button', onclick: () => go('thanks', { year: v.year }) }, 'All developers'), generate),
+    designs.node,
+    el('div', { class: 'thanks' },
+      el('div', { class: 'card form' },
+        el('div', { class: 'row2' },
+          el('label', {}, 'Developer', el('select', { onchange: (e) => go('thanks', { dev: e.target.value, year: v.year }) }, v.devs.map((d) => el('option', { value: d, selected: d === v.dev }, d)))),
+          el('label', {}, 'Year', el('select', { onchange: (e) => go('thanks', { dev: v.dev, year: e.target.value }) }, v.years.map((y) => el('option', { value: y, selected: y === v.year }, y))))),
+        el('label', {}, 'Personal message', message),
+        el('p', { class: 'note' }, 'Select a wording below to use it, or write your own. Suggestions come from changed files and commit descriptions. Your edits stay separate by category and year.'),
+        options,
+        el('fieldset', { class: 'settings-section' }, el('legend', {}, `Statistics from ${v.year}`), stats,
+          el('p', { class: 'note' }, 'Features, bug fixes and code cleanups are estimated from commit messages and files.'),
+          el('div', { class: 'btns' }, el('button', { type: 'button', onclick: () => { D.statsBy[key] = v.stats.top; drawStats(); edited(); } }, 'Use top 4'),
+            el('button', { type: 'button', onclick: () => { delete D.statsBy[key]; drawStats(); edited(); } }, 'Restore default'))),
+        el('label', {}, 'Extra lines (optional)', facts),
+        el('p', { class: 'note' }, `Up to ${v.limits.facts} lines of your own, printed under the statistics.`),
+        el('div', { class: 'btns' }, el('button', { type: 'button', onclick: () => { D.facts[key] = v.facts; facts.value = v.facts.join('\n'); edited(); } }, 'Fill from git history')),
+        thanksSigner(v, draft, edited)),
+      big.node),
+  ];
+}
 async function exportReport(kind, format, dev, period, sc = scope()) {
   try {
     const len = daysBetween(sc.from, sc.to) + 1;
@@ -1273,7 +1587,19 @@ async function exportReport(kind, format, dev, period, sc = scope()) {
   buildNav();
   buildTopbar();
   try {
-    [status] = await Promise.all([call('ta.status')]);
+    const state = await call('syncState');
+    if (state.running) {
+      $('syncBtn').disabled = true;
+      if (state.progress) showSyncProgress(state.progress);
+      try {
+        const done = await call('sync', { join: true });
+        if (done.warnings.length) errToast(done.warnings.join('\n'));
+      } finally {
+        $('syncBtn').disabled = false;
+        $('progress').hidden = true;
+      }
+    }
+    status = await call('ta.status');
     const d = await call('ta.view', { page: 'dictionary', scope: scope() });
     dict = Object.fromEntries(d.metrics.map((m) => [m.key, m]));
     setStatus();
