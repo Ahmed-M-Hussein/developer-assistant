@@ -27,5 +27,5 @@ Changed files and the branch file browser have an **Open in IDE** button. It ope
 
 - Plain HTTP servers are refused, because the token would be sent unprotected.
 - One token is kept per server URL. Organizations on `dev.azure.com` share it.
-- GitHub, GitLab, Bitbucket and settings export are available only in the browser extension.
+- GitHub, GitLab and Bitbucket are available only in the browser extension.
 - The IDE must run on a runtime with JCEF. Some Android Studio versions do not include it.

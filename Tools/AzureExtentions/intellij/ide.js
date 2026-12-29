@@ -7,12 +7,14 @@
   globalThis.fetch = (url, {method = "GET",headers = {},body,signal} = {}) =>
     post("/_request",{url:new URL(url).href,method,accept:headers.Accept,contentType:headers["Content-Type"],body},signal);
   const command = async (path, body) => {
-    const response = await post(path,body);
-    if (!response.ok) throw Error((await response.json()).message);
+    const response = await post(path,body), {message} = await response.json();
+    if (!response.ok) throw Error(message);
+    return message;
   };
   globalThis.reviewDeskIde = {
     connect:(server, token) => command("/_connect",{server,token}),
     forget:server => command("/_forget",{server}),
-    open:file => command("/_open",file)
+    open:file => command("/_open",file),
+    save:file => command("/_save",file) // An empty answer means the dialog was canceled.
   };
 })();

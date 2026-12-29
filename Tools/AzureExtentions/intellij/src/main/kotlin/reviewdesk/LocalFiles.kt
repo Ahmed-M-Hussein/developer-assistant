@@ -4,6 +4,8 @@ import com.google.gson.Gson
 import com.google.gson.JsonSyntaxException
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ReadAction
+import com.intellij.openapi.fileChooser.FileChooserFactory
+import com.intellij.openapi.fileChooser.FileSaverDescriptor
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ProjectRootManager
@@ -12,11 +14,14 @@ import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vcs.ProjectLevelVcsManager
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.wm.ToolWindowManager
+import java.io.IOException
 import java.net.URLDecoder
 import java.nio.file.Files
 import java.nio.file.Path
 
-private class FileRequest(val repository: String? = null, val paths: List<String>? = null, val line: Int? = null)
+private class FileRequest(
+    val repository: String? = null, val paths: List<String>? = null, val line: Int? = null, val name: String? = null, val text: String? = null,
+)
 
 /** Opens the project's own copy of a repository file in the editor. */
 fun openLocalFile(project: Project, json: String): Reply = try {
@@ -35,6 +40,24 @@ fun openLocalFile(project: Project, json: String): Reply = try {
     failed(project, e.message ?: "Could not open the file.")
 } catch (e: JsonSyntaxException) {
     failed(project, "Could not open the file.")
+}
+
+/** Asks where to save the page's file. Answers with an empty message when the user cancels. */
+fun saveFile(project: Project, json: String): Reply = try {
+    val request = Gson().fromJson(json, FileRequest::class.java) ?: throw IllegalArgumentException("Empty request.")
+    var target: Path? = null
+    ApplicationManager.getApplication().invokeAndWait {
+        val dialog = FileChooserFactory.getInstance().createSaveFileDialog(FileSaverDescriptor("Export Settings", "", "json"), project)
+        target = dialog.save(Path.of(System.getProperty("user.home")), request.name)?.file?.toPath()
+    }
+    target?.let { Files.writeString(it, request.text.orEmpty()) }
+    AzureClient.message(200, target?.toString().orEmpty())
+} catch (e: IllegalArgumentException) {
+    AzureClient.message(400, e.message ?: "Could not save the file.")
+} catch (e: JsonSyntaxException) {
+    AzureClient.message(400, "Could not save the file.")
+} catch (e: IOException) {
+    AzureClient.message(400, "Could not save the file: ${e.message}")
 }
 
 private fun failed(project: Project, text: String): Reply {

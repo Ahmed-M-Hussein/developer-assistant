@@ -5,7 +5,7 @@
 const settingsKey = "reviewDesk.settings";
 // Inside the installed extension we talk to Azure DevOps; anywhere else (file://, localhost) we use sample data.
 const live = location.protocol === "chrome-extension:";
-const ide = globalThis.reviewDeskIde; // Set by the IntelliJ plugin, which signs Azure requests with a saved token.
+const ide = globalThis.reviewDeskIde; // Set by the IntelliJ and VS Code plugins, which sign Azure requests with a saved token.
 const settings = (() => {
   try { return JSON.parse(localStorage.getItem(settingsKey)) || {}; } catch { return {}; }
 })();
@@ -71,6 +71,8 @@ function azureBranch(name) {
   if (external) return repo + ({github:"/tree/",gitlab:"/-/tree/",bitbucket:"/src/",datacenter:"/browse?at=refs/heads/"})[provider] + enc(name);
   return repo + "?version=GB" + encodeURIComponent(name);
 }
+// Links to Review Desk pages only work inside the IDE plugins, so they have no copy button there.
+function copyPageButton(relative, label = "Copy link") { return ide ? "" : copyButton(absolute(relative),label); }
 function absolute(relative) { return new URL(relative,location.href).href; }
 function azurePR(id, view = "Overview", extra = {}) {
   if (external) return repo + ({github:"/pull/",gitlab:"/-/merge_requests/",bitbucket:"/pull-requests/",datacenter:"/pull-requests/"})[provider] + id;
@@ -340,14 +342,14 @@ function copyButton(text, label = "Copy") {
   };
   return button;
 }
-// Opens the local copy of a repository file in the IDE. Returns "" outside the IntelliJ plugin, so callers can append it as is.
+// Opens the local copy of a repository file in the IDE. Returns "" outside the IDE plugins, so callers can append it as is.
 function ideButton(paths, line = () => 1) {
   if (!ide) return "";
   const button = element("button","Open in IDE","small");
   button.type = "button";
   button.title = "Open your local copy. It can differ from this version if another branch is checked out.";
   button.onclick = async () => {
-    // The plugin also explains a failure in an IDE balloon.
+    // The plugin also explains a failure in the IDE.
     try { await ide.open({repository:repoContext.r,paths:paths.filter(Boolean),line:line()}); }
     catch { button.textContent = "Could not open"; setTimeout(() => { button.textContent = "Open in IDE"; },2500); }
   };

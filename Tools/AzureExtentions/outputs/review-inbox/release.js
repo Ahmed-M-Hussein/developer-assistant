@@ -187,7 +187,8 @@ $("toMerger").onclick = () => {
   const release = branch(branchInput.value.trim());
   if (release) query.set("release",release);
   for (const name of names) query.append("branch",name);
-  location.href = "release-merger://add?" + query;
+  const address = "release-merger://add?" + query;
+  if (ide?.browse) ide.browse(address); else location.href = address;
   $("feedback").textContent = "Sent " + names.length + (names.length === 1 ? " branch" : " branches") + " to Release Merger. If nothing opens, install the app and open it once.";
 };
 $("copyBranches").onclick = async () => {

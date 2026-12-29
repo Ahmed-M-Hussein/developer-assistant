@@ -10,10 +10,10 @@ Review Desk shows your Azure DevOps pull requests, branches and releases in a to
 
 ## Install the plugin
 
-1. Extract this `.tgz` file. Keep `review-desk-intellij-2.4.0.zip` as it is; do not extract the ZIP.
+1. Extract this `.tgz` file. Keep `review-desk-intellij-2.4.1.zip` as it is; do not extract the ZIP.
 2. In the IDE, open **Settings** (**Preferences** on some Macs) and select **Plugins**.
 3. Select the gear icon at the top, then **Install Plugin from Disk**.
-4. Choose `review-desk-intellij-2.4.0.zip` and select **OK**. Restart the IDE if it asks.
+4. Choose `review-desk-intellij-2.4.1.zip` and select **OK**. Restart the IDE if it asks.
 
 ## Connect to Azure DevOps
 
@@ -34,6 +34,10 @@ Select **Open in IDE** above a file in a pull request's **Files** view, or in th
 - Open the repository's clone as the IDE project first. The button does not open files from a clone of another repository.
 - The local copy can differ from the pull request. Check out its branch to see the same version.
 - Deleted files have no button.
+
+## Move your settings
+
+In **Settings → Export and import**, select **Export settings** to save your connection, ticket patterns and description fields as a file. Import that file in another IDE or in the browser extension. Access tokens are not exported, so enter yours again after importing.
 
 ## If something goes wrong
 

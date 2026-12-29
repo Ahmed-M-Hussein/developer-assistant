@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, mkdirSync, mkdtempDisposableSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempDisposableSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,8 +10,8 @@ import sharp from "sharp";
 import { minify } from "terser";
 
 const target = process.argv[2] ?? "chrome";
-assert.ok(["chrome","firefox","intellij"].includes(target),"Build target must be chrome, firefox or intellij");
-const firefox = target === "firefox", intellij = target === "intellij";
+assert.ok(["chrome","firefox","intellij","vscode"].includes(target),"Build target must be chrome, firefox, intellij or vscode");
+const firefox = target === "firefox", intellij = target === "intellij", vscode = target === "vscode", editor = intellij || vscode;
 const extensionProtocol = firefox ? "moz-extension:" : "chrome-extension:";
 const browserName = firefox ? "Firefox" : "Chrome";
 const firefoxMinimum = "140.0";
@@ -52,18 +52,17 @@ for (const page of ["index","pr","branches","release","settings"]) {
   assert.deepEqual(scripts.slice(0,3),["common.js","data.js","providers.js"]);
   assert.ok(scripts.length > 2);
   const body = scripts.slice(3).filter(file => file !== "diff.js").map(read).join("\n;\n");
-  entries.push('case "/' + page + '.html": (()=>{\n' + body + '\n})();break;');
+  entries.push('case "' + page + '.html": (()=>{\n' + body + '\n})();break;');
   html = html.replace(deferred,"").replace("</head>",'<script defer src="app.js"></script></head>')
     .replace('<link rel="stylesheet" href="desk.css">',"")
     .replace(/<details id="setup"[^>]*>[\s\S]*?<\/details>/,"");
-  if (intellij) {
+  if (editor) {
     html = html.replace('<script src="theme.js">','<script src="ide.js"></script><script src="theme.js">');
     assert.ok(html.includes("ide.js"),page);
     if (page === "settings") {
-      // Azure DevOps only for now. The embedded browser has no download handling, so export stays hidden.
-      html = html.replace(/<option value="(?!azure")[a-z]+">[^<]*<\/option>\s*/g,"").replace('<button id="exportSettings"','<button hidden id="exportSettings"');
+      // Azure DevOps only for now.
+      html = html.replace(/<option value="(?!azure")[a-z]+">[^<]*<\/option>\s*/g,"");
       assert.equal(html.match(/<option /g).length,1);
-      assert.ok(html.includes("<button hidden"));
     }
   }
   emit(page + ".html",html);
@@ -72,17 +71,17 @@ const mode = 'const live = location.protocol === "chrome-extension:";';
 const common = read("common.js");
 assert.ok(common.includes(mode),"Check the production mode switch in common.js");
 // Refuse to contact Azure if someone opens the extracted HTML as a local file.
-const installMessage = intellij ? "Open Review Desk from its IDE tool window." : `Install Review Desk as a ${browserName} extension to open this page.`;
-const installed = intellij ? "globalThis.reviewDeskIde" : `location.protocol === ${JSON.stringify(extensionProtocol)}`;
+const installMessage = editor ? "Open Review Desk from your editor." : `Install Review Desk as a ${browserName} extension to open this page.`;
+const installed = editor ? "globalThis.reviewDeskIde" : `location.protocol === ${JSON.stringify(extensionProtocol)}`;
 const app = [
   '"use strict";',
   `if (!(${installed})) {document.body.textContent=${JSON.stringify(installMessage)};return;}`,
   common.replace(mode,"const live = true;"),
   read("data.js"),read("providers.js"),
   read("diff.js"),
-  "switch (location.pathname) {",...entries,"}"
+  "switch (location.pathname.split(\"/\").pop()) {",...entries,"}"
 ].join("\n");
-const host = intellij ? ["ide.js",readFileSync(new URL("../../intellij/ide.js",import.meta.url),"utf8")] : ["open.js",read("open.js")];
+const host = editor ? ["ide.js",readFileSync(new URL(`../../${target}/ide.js`,import.meta.url),"utf8")] : ["open.js",read("open.js")];
 for (const [name,source] of [["app.js",app],["theme.js",read("theme.js")],host]) {
   const result = await minify("(()=>{\n" + source + "\n})();",{ecma:2022,compress:{passes:2},format:{comments:false}});
   emit(name,result.code);
@@ -104,6 +103,38 @@ if (intellij) {
 }
 
 const icon = readFileSync(new URL("./icon.svg",import.meta.url));
+const dest = join(output,"private-distribution");
+mkdirSync(dest,{recursive:true});
+
+// A VSIX is a ZIP with the extension in a folder and two files that describe it.
+if (vscode) {
+  const source = new URL("../../vscode/",import.meta.url), info = JSON.parse(readFileSync(new URL("package.json",source),"utf8"));
+  const pages = files.splice(0);
+  mkdirSync(join(stage,"extension/pages"),{recursive:true});
+  for (const file of pages) { renameSync(join(stage,file),join(stage,"extension/pages",file)); files.push("extension/pages/" + file); }
+  for (const file of ["package.json","extension.js","server.js","azure.js","files.js"]) emit("extension/" + file,readFileSync(new URL(file,source),"utf8"));
+  emit("extension/readme.md",readFileSync(new URL("INSTALL.md",source),"utf8"));
+  emit("extension/icon.png",await sharp(icon).resize(128,128).png().toBuffer());
+  emit("[Content_Types].xml",'<?xml version="1.0" encoding="utf-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+    Object.entries({json:"application/json",js:"application/javascript",html:"text/html",css:"text/css",md:"text/markdown",png:"image/png",vsixmanifest:"text/xml"})
+      .map(([extension,type]) => `<Default Extension=".${extension}" ContentType="${type}"/>`).join("") + "</Types>");
+  emit("extension.vsixmanifest",`<?xml version="1.0" encoding="utf-8"?>
+<PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011">
+<Metadata><Identity Language="en-US" Id="${info.name}" Version="${info.version}" Publisher="${info.publisher}"/><DisplayName>${info.displayName}</DisplayName>
+<Description xml:space="preserve">${info.description}</Description><Categories>${info.categories}</Categories><Icon>extension/icon.png</Icon>
+<Properties><Property Id="Microsoft.VisualStudio.Code.Engine" Value="${info.engines.vscode}"/><Property Id="Microsoft.VisualStudio.Code.ExtensionKind" Value="${info.extensionKind}"/></Properties></Metadata>
+<Installation><InstallationTarget Id="Microsoft.VisualStudio.Code"/></Installation><Dependencies/>
+<Assets><Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true"/>
+<Asset Type="Microsoft.VisualStudio.Services.Content.Details" Path="extension/readme.md" Addressable="true"/>
+<Asset Type="Microsoft.VisualStudio.Services.Icons.Default" Path="extension/icon.png" Addressable="true"/></Assets></PackageManifest>
+`);
+  const file = join(dest,"Review-Desk-" + info.version + "-VSCode.vsix");
+  writeFileSync(file,zip());
+  console.log(file);
+  staging.remove();
+  process.exit();
+}
+
 manifest.icons = {};
 for (const size of [16,32,48,128]) {
   const name = "icon-" + size + ".png";
@@ -114,12 +145,13 @@ manifest.action.default_icon = manifest.icons;
 emit("manifest.json",JSON.stringify(manifest,null,2) + "\n");
 
 // Zip only the explicit output files. Never include the workspace or a previous build.
-const archive = process.platform === "win32" ? execFileSync("tar.exe",["--format","zip","-cf","-",...files.sort()],{cwd:stage}) : execFileSync("zip",["-X","-q","-9","-",...files.sort()],{
-  cwd:stage,env:{PATH:process.env.PATH,TZ:"UTC"}
-});
+function zip() {
+  return process.platform === "win32" ? execFileSync("tar.exe",["--format","zip","-cf","-",...files.sort()],{cwd:stage}) : execFileSync("zip",["-X","-q","-9","-",...files.sort()],{
+    cwd:stage,env:{PATH:process.env.PATH,TZ:"UTC"}
+  });
+}
+const archive = zip();
 const filename = "Review-Desk-" + manifest.version + (firefox ? "-Firefox" : "") + ".zip";
-const dest = join(output,"private-distribution");
-mkdirSync(dest,{recursive:true});
 writeFileSync(join(dest,filename),archive);
 const hash = createHash("sha256").update(archive).digest("hex");
 writeFileSync(join(dest,filename + ".sha256"),hash + "  " + filename + "\n");

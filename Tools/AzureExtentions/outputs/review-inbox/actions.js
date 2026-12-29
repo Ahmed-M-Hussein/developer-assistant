@@ -230,7 +230,7 @@ async function discussion(pr) {
     where.append(element("span",String(t.status),"chip"));
     if (fresh) where.append(element("span","New","chip newchip"));
     const tools = element("div",null,"prtools");
-    tools.append(copyButton(absolute(here({thread:t.id})),"Copy link"));
+    tools.append(copyPageButton(here({thread:t.id})));
     const context = t.pullRequestThreadContext?.iterationContext;
     if (t.threadContext?.filePath) {
       const target = context?.secondComparingIteration || last, base = context && context.firstComparingIteration !== context.secondComparingIteration ? context.firstComparingIteration : 0;

@@ -170,10 +170,16 @@ $("fieldsForm").onsubmit = event => {
   say("fieldsStatus","Saved. Refresh open pages to apply your changes.");
 };
 // Export and import: the three saved sections above, as one JSON file.
-$("exportSettings").onclick = () => {
+$("exportSettings").onclick = async () => {
   const data = {app:"Review Desk",version:1,connection:JSON.parse(localStorage.getItem(settingsKey) || "{}"),ticketRules:loadTicketRules(),descriptionFields:loadDescriptionFields()};
-  const a = link("",URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"})));
-  a.download = "review-desk-settings.json";
+  const name = "review-desk-settings.json", text = JSON.stringify(data,null,2);
+  if (ide) { // The IDE plugins have no downloads, so they ask where to save the file.
+    try { say("backupStatus",await ide.save({name,text}) ? "Exported. Access tokens are not included." : "Export canceled."); }
+    catch (error) { say("backupStatus",error.message,true); }
+    return;
+  }
+  const a = link("",URL.createObjectURL(new Blob([text],{type:"application/json"})));
+  a.download = name;
   a.click();
   URL.revokeObjectURL(a.href);
   say("backupStatus","Exported.");

@@ -6,7 +6,8 @@
     "build": "node build.mjs",
     "build:catalog": "node build.mjs chrome --catalog && node build.mjs firefox --catalog",
     "build:firefox": "node build.mjs firefox",
-    "test": "node --test providers.test.mjs diff.test.mjs && node check.mjs"
+    "build:vscode": "node build.mjs vscode",
+    "test": "node --test providers.test.mjs diff.test.mjs vscode.test.mjs && node check.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

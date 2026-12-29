@@ -128,6 +128,7 @@ private class PluginResponse(private val project: Project) : CefResourceHandler 
                 reply = when {
                     body == null -> page(path)
                     path == "/_open" -> openLocalFile(project, body)
+                    path == "/_save" -> saveFile(project, body)
                     else -> azure.handle(path, body)
                 }
             } catch (e: Exception) {

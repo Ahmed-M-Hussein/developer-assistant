@@ -23,7 +23,7 @@ function entry(parent, title, meta, fresh) {
 }
 function shareBar(extra = {}, azureExtra = {}) {
   const bar = $("share");
-  bar.replaceChildren(copyButton(absolute(prPage(prId,view,extra)),"Copy link"),link(providerNames[provider]+" ↗",azurePR(prId,view,azureExtra),true));
+  bar.replaceChildren(copyPageButton(prPage(prId,view,extra)),link(providerNames[provider]+" ↗",azurePR(prId,view,azureExtra),true));
 }
 const userComments = thread => (thread.comments || []).filter(c => !c.isDeleted && c.commentType !== "system" && c.commentType !== 3);
 const isActiveThread = thread => thread.status === "active" || thread.status === 1 || thread.status === "pending";
@@ -230,7 +230,7 @@ async function files(pr) {
     const reviewLabel = element("label",null,"check"), reviewBox = element("input");
     reviewBox.type = "checkbox"; reviewLabel.append(reviewBox," Reviewed");
     const deleted = String(change.changeType).includes("delete");
-    actions.append(comment,blame,deleted ? "" : ideButton([path,change.originalPath],() => card.line || 1),copyButton(absolute(prPage(prId,"Files",{base,target,path})),"Copy link"),link(providerNames[provider]+" ↗",azurePR(prId,"Files",{path}),true),reviewLabel);
+    actions.append(comment,blame,deleted ? "" : ideButton([path,change.originalPath],() => card.line || 1),copyPageButton(prPage(prId,"Files",{base,target,path}),"Copy link"),link(providerNames[provider]+" ↗",azurePR(prId,"Files",{path}),true),reviewLabel);
     head.append(name,stats,flag,actions);
     const body = element("div",null,"cardbody"), blameBody = element("div",null,"cardbody");
     blameBody.hidden = true;
