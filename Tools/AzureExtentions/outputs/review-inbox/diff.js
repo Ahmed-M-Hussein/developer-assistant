@@ -52,10 +52,44 @@ function diffRows(before, after, ignoreWhitespace) {
   for (let k = 0; k < a.length - endA; k++) rows.push({type:" ",a:endA + k + 1,b:endB + k + 1,text:b[endB + k]});
   return rows;
 }
+// Finds the changed parts of each changed block. The block is compared word by word across line breaks, so code that
+// only moved to another line is not marked. Sets row.marks to the changed [start, end] ranges of row.text; rows without
+// marks (new, deleted or mostly rewritten lines) are highlighted in full.
+function markChanges(rows) {
+  const tokens = side => side.flatMap(row => [...row.text.matchAll(/[\p{L}\p{N}_$]+|[^\s]/gu)]
+    .map(m => ({row,text:m[0],start:m.index,end:m.index + m[0].length,changed:true})));
+  const size = list => list.reduce((sum,t) => sum + t.text.length,0);
+  for (let i = 0; i < rows.length;) {
+    const removed = [], added = [];
+    while (rows[i]?.type === "-") removed.push(rows[i++]);
+    while (rows[i]?.type === "+") added.push(rows[i++]);
+    if (!removed.length && !added.length) { i++; continue; }
+    if (!removed.length || !added.length) continue;
+    const a = tokens(removed), b = tokens(added);
+    // Very large blocks stay fully highlighted: a word diff there is slow and hard to read.
+    if (!a.length || !b.length || a.length + b.length > 4000) continue;
+    for (const r of diffRows(a.map(t => t.text).join("\n"),b.map(t => t.text).join("\n"),false))
+      if (r.type === " ") a[r.a - 1].changed = b[r.b - 1].changed = false;
+    // Unrelated code shares only a few words by chance.
+    if (size(a.filter(t => !t.changed)) * 2 < Math.min(size(a),size(b))) continue;
+    const lines = new Map([...removed,...added].map(row => [row,[]]));
+    for (const t of [...a,...b]) lines.get(t.row).push(t);
+    for (const [row,list] of lines) {
+      if (list.every(t => t.changed)) continue;
+      row.marks = [];
+      list.forEach((t,k) => {
+        if (!t.changed) return;
+        if (list[k - 1]?.changed) row.marks.at(-1)[1] = t.end;
+        else row.marks.push([t.start,t.end]);
+      });
+    }
+  }
+}
 // Diff table. Unified: old no. | new no. | line. Side by side: old no. | old line | new no. | new line.
 // hooks.annotations maps "R:<line>" / "L:<line>" to nodes shown under that line (inline threads);
 // hooks.onLine(side, line, rowElement) runs when a line number is clicked (start a comment there).
 function renderDiff(rows, {split, collapse}, hooks = {}) {
+  markChanges(rows);
   const items = [];
   if (split) {
     for (let i = 0; i < rows.length;) {
@@ -84,16 +118,24 @@ function renderDiff(rows, {split, collapse}, hooks = {}) {
     return td;
   };
   const cls = row => row?.type === "-" ? "removed" : row?.type === "+" ? "added" : null;
+  const rowClass = row => [cls(row),row?.marks && "partial"].filter(Boolean).join(" ");
+  const lineCell = (row, className, prefix = "") => {
+    const td = element("td",prefix,className);
+    let end = 0;
+    for (const [from,to] of row.marks || []) { td.append(row.text.slice(end,from),element("mark",row.text.slice(from,to))); end = to; }
+    td.append(row.text.slice(end));
+    return td;
+  };
   function draw(item) {
     const tr = element("tr");
     if (split) {
-      tr.append(num(item.left?.a,"L"),element("td",item.left ? item.left.text : "",item.left ? cls(item.left) : "empty"),
-        num(item.right?.b,"R"),element("td",item.right ? item.right.text : "",item.right ? cls(item.right) : "empty"));
+      tr.append(num(item.left?.a,"L"),item.left ? lineCell(item.left,rowClass(item.left)) : element("td","","empty"),
+        num(item.right?.b,"R"),item.right ? lineCell(item.right,rowClass(item.right)) : element("td","","empty"));
     } else {
       const r = item.row;
-      tr.className = cls(r) || "";
+      tr.className = rowClass(r);
       tr.append(num(r.type === "+" ? null : r.a,"L",r.type === "-"),num(r.type === "-" ? null : r.b,r.type === "-" ? "L" : "R"),
-        element("td",(r.type === " " ? "  " : r.type === "-" ? "− " : "+ ") + r.text,"text"));
+        lineCell(r,"text",r.type === " " ? "  " : r.type === "-" ? "− " : "+ "));
     }
     const nodes = [tr];
     for (const key of keysOf(item)) for (const note of annotations.get(key) || []) {
@@ -155,7 +197,9 @@ function showComparison(target, before, after, prefs, hooks) {
   }
   if (!rows.some(r => r.type !== " ")) target.append(element("p",prefs.ignoreWhitespace && before !== after ? "Only whitespace changed." : "No text changes.","meta"));
   target.append(renderDiff(rows,prefs,hooks));
-  return {added:rows.filter(r => r.type === "+").length,removed:rows.filter(r => r.type === "-").length};
+  const first = rows.findIndex(r => r.type !== " ");
+  // line: where the first change is in the new file.
+  return {line:rows.slice(Math.max(0,first)).find(r => r.b)?.b || 1,added:rows.filter(r => r.type === "+").length,removed:rows.filter(r => r.type === "-").length};
 }
 function diffPrefsBar(prefs, onChange) {
   const bar = element("div",null,"toolbar");

@@ -4,7 +4,7 @@
   --border:#d1d9e0;--border-muted:#e5e9ee;--fg:#1f2328;--fg-muted:#59636e;--fg-subtle:#818b98;
   --accent:#0969da;--accent-fg:#ffffff;--accent-muted:#ddf4ff;--focus:#0969da;
   --success:#1a7f37;--success-bg:#dafbe1;--danger:#cf222e;--danger-bg:#ffebe9;--warning:#9a6700;--warning-bg:#fff8c5;--done:#8250df;--done-bg:#fbefff;
-  --add-bg:#dafbe1;--add-num:#ccffd8;--del-bg:#ffebe9;--del-num:#ffd7d5;--hunk-bg:#ddf4ff;
+  --add-bg:#dafbe1;--add-num:#ccffd8;--del-bg:#ffebe9;--del-num:#ffd7d5;--add-mark:#aceebb;--del-mark:#ffc1bc;--hunk-bg:#ddf4ff;
   --shadow:0 1px 0 rgba(31,35,40,.04);--overlay:0 8px 24px rgba(66,74,83,.12);
   --radius:6px;--mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
   color-scheme:light;
@@ -14,7 +14,7 @@
   --border:#3d444d;--border-muted:#2a313c;--fg:#f0f6fc;--fg-muted:#9198a1;--fg-subtle:#6e7681;
   --accent:#4493f8;--accent-fg:#ffffff;--accent-muted:#1f3047;--focus:#4493f8;
   --success:#3fb950;--success-bg:rgba(46,160,67,.15);--danger:#f85149;--danger-bg:rgba(248,81,73,.15);--warning:#d29922;--warning-bg:rgba(187,128,9,.15);--done:#ab7df8;--done-bg:rgba(171,125,248,.15);
-  --add-bg:rgba(46,160,67,.15);--add-num:rgba(46,160,67,.3);--del-bg:rgba(248,81,73,.12);--del-num:rgba(248,81,73,.28);--hunk-bg:rgba(56,139,253,.12);
+  --add-bg:rgba(46,160,67,.15);--add-num:rgba(46,160,67,.3);--del-bg:rgba(248,81,73,.12);--del-num:rgba(248,81,73,.28);--add-mark:rgba(46,160,67,.45);--del-mark:rgba(248,81,73,.45);--hunk-bg:rgba(56,139,253,.12);
   --shadow:none;--overlay:0 8px 24px rgba(1,4,9,.6);
   color-scheme:dark;
 }
@@ -222,6 +222,10 @@ pre.code{margin:0;padding:12px;overflow:auto;max-height:65vh;border:1px solid va
 .difftable.unified tr.added td{background:var(--add-bg)}.difftable.unified tr.added td.num{background:var(--add-num);color:var(--fg-muted)}
 .difftable.unified tr.removed td{background:var(--del-bg)}.difftable.unified tr.removed td.num{background:var(--del-num);color:var(--fg-muted)}
 .difftable td.added{background:var(--add-bg)}.difftable td.removed{background:var(--del-bg)}.difftable td.empty{background:var(--bg-subtle)}
+.difftable.split td.num:has(+ td.added){background:var(--add-num);color:var(--fg-muted)}.difftable.split td.num:has(+ td.removed){background:var(--del-num);color:var(--fg-muted)}
+/* Partly changed lines: only the changed words are highlighted. */
+.difftable.unified tr.partial td.text,.difftable td.partial{background:none}
+.difftable mark{border-radius:3px;color:inherit;background:var(--add-mark)}.difftable .removed mark{background:var(--del-mark)}
 .difftable.split td:nth-child(2){border-right:1px solid var(--border-muted)}
 .difftable td.num[data-line]{cursor:pointer}
 .difftable td.num[data-line]:hover{color:var(--accent)}

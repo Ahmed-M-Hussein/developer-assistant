@@ -1,0 +1,11 @@
+<idea-plugin>
+    <id>developer-assistant.review-desk</id>
+    <name>Review Desk</name>
+    <vendor>Developer Assistant</vendor>
+    <description><![CDATA[Search, review and complete Azure DevOps pull requests in a tool window.]]></description>
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.intellij.modules.vcs</depends>
+    <extensions defaultExtensionNs="com.intellij">
+        <toolWindow id="Review Desk" anchor="right" icon="AllIcons.Toolwindows.ToolWindowChanges" factoryClass="reviewdesk.ReviewDeskToolWindow"/>
+    </extensions>
+</idea-plugin>

@@ -138,6 +138,10 @@ try {
   for(let i=0;i<60 && !await run("location.pathname==='/settings.html' && !!document.querySelector('#serverForm')");i++) await pause(50);
   assert.equal(await run("location.pathname"),"/settings.html");
   assert.deepEqual(errors,[]);
+  // The first run has no button that clears the form, and saving names the field that is missing.
+  assert.equal(await run("document.querySelector('#newConnection').hidden"),true);
+  await run("document.querySelector('#serverUrl').value='https://azure.invalid/tfs/';document.querySelector('#defaultProject').value='Mobile';document.querySelector('#serverForm').requestSubmit()");
+  assert.match(await run("document.querySelector('#serverStatus').textContent"),/^Default repository: /);
   await run("document.querySelector('#serverUrl').value='https://azure.invalid/tfs/';document.querySelector('#defaultProject').value='Mobile';document.querySelector('#defaultRepository').value='mobile-app';document.querySelector('#serverForm').requestSubmit()");
   for(let i=0;i<60 && !/Saved/.test(await run("document.querySelector('#serverStatus').textContent"));i++) await pause(50);
   assert.deepEqual(await run("JSON.parse(localStorage.getItem('reviewDesk.settings'))"),{server:"https://azure.invalid/tfs",c:"DefaultCollection",p:"Mobile",r:"mobile-app"});

@@ -32,9 +32,9 @@
 <label class="wide"><span>Base URL</span><input id="serverUrl" type="url" required autocomplete="off"><small>Use the server URL including any installation path, without the repository or API path.</small></label>
 <label><span>Collection or organization</span><input id="defaultCollection" required placeholder="DefaultCollection"></label>
 <label><span id="ownerLabel">Default project</span><input id="defaultProject" required></label>
-<label><span>Default repository</span><input id="defaultRepository" required placeholder="mobile-app"></label>
+<label><span>Default repository</span><input id="defaultRepository" required placeholder="For example mobile-app"></label>
 <label><span id="accountLabel">Account</span><input id="account" autocomplete="off"></label>
-<label class="wide"><span>Access token</span><input id="token" type="password" autocomplete="off"><small>Kept only for this browser session. Re-enter after restarting. Settings exports exclude tokens.</small></label>
+<label class="wide"><span>Access token</span><input id="token" type="password" autocomplete="off"><small id="tokenHint">Kept only for this browser session. Re-enter after restarting. Settings exports exclude tokens.</small></label>
 </div>
 <div class="setcardfoot"><p id="serverStatus" role="status"></p><button id="newConnection" class="ghost" type="button">New connection</button><button class="primary" type="submit">Save connection</button></div>
 </form></section>

@@ -34,7 +34,7 @@ function drawBranchFiles(panel, name, commit) {
     entries.querySelector("[aria-current]")?.removeAttribute("aria-current");
     button.setAttribute("aria-current","true");
     const tools = element("div",null,"toolbar"), body = element("div");
-    tools.append(element("strong",path),link("Open in "+providerNames[provider]+" ↗",branchFileUrl(name,path),true));
+    tools.append(element("strong",path),ideButton([path]),link("Open in "+providerNames[provider]+" ↗",branchFileUrl(name,path),true));
     body.append(loader("Loading file…"));
     viewer.replaceChildren(tools,body);
     try {

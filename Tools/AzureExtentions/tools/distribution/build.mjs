@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempDisposableSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempDisposableSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,8 +10,8 @@ import sharp from "sharp";
 import { minify } from "terser";
 
 const target = process.argv[2] ?? "chrome";
-assert.ok(["chrome","firefox"].includes(target),"Build target must be chrome or firefox");
-const firefox = target === "firefox";
+assert.ok(["chrome","firefox","intellij"].includes(target),"Build target must be chrome, firefox or intellij");
+const firefox = target === "firefox", intellij = target === "intellij";
 const extensionProtocol = firefox ? "moz-extension:" : "chrome-extension:";
 const browserName = firefox ? "Firefox" : "Chrome";
 const firefoxMinimum = "140.0";
@@ -56,22 +56,34 @@ for (const page of ["index","pr","branches","release","settings"]) {
   html = html.replace(deferred,"").replace("</head>",'<script defer src="app.js"></script></head>')
     .replace('<link rel="stylesheet" href="desk.css">',"")
     .replace(/<details id="setup"[^>]*>[\s\S]*?<\/details>/,"");
+  if (intellij) {
+    html = html.replace('<script src="theme.js">','<script src="ide.js"></script><script src="theme.js">');
+    assert.ok(html.includes("ide.js"),page);
+    if (page === "settings") {
+      // Azure DevOps only for now. The embedded browser has no download handling, so export stays hidden.
+      html = html.replace(/<option value="(?!azure")[a-z]+">[^<]*<\/option>\s*/g,"").replace('<button id="exportSettings"','<button hidden id="exportSettings"');
+      assert.equal(html.match(/<option /g).length,1);
+      assert.ok(html.includes("<button hidden"));
+    }
+  }
   emit(page + ".html",html);
 }
 const mode = 'const live = location.protocol === "chrome-extension:";';
 const common = read("common.js");
 assert.ok(common.includes(mode),"Check the production mode switch in common.js");
 // Refuse to contact Azure if someone opens the extracted HTML as a local file.
-const installMessage = `Install Review Desk as a ${browserName} extension to open this page.`;
+const installMessage = intellij ? "Open Review Desk from its IDE tool window." : `Install Review Desk as a ${browserName} extension to open this page.`;
+const installed = intellij ? "globalThis.reviewDeskIde" : `location.protocol === ${JSON.stringify(extensionProtocol)}`;
 const app = [
   '"use strict";',
-  `if (location.protocol !== ${JSON.stringify(extensionProtocol)}) {document.body.textContent=${JSON.stringify(installMessage)};return;}`,
+  `if (!(${installed})) {document.body.textContent=${JSON.stringify(installMessage)};return;}`,
   common.replace(mode,"const live = true;"),
   read("data.js"),read("providers.js"),
   read("diff.js"),
   "switch (location.pathname) {",...entries,"}"
 ].join("\n");
-for (const [name,source] of [["app.js",app],["theme.js",read("theme.js")],["open.js",read("open.js")]]) {
+const host = intellij ? ["ide.js",readFileSync(new URL("../../intellij/ide.js",import.meta.url),"utf8")] : ["open.js",read("open.js")];
+for (const [name,source] of [["app.js",app],["theme.js",read("theme.js")],host]) {
   const result = await minify("(()=>{\n" + source + "\n})();",{ecma:2022,compress:{passes:2},format:{comments:false}});
   emit(name,result.code);
 }
@@ -80,6 +92,16 @@ const css = await transform(read("style.css") + "\n" + read("desk.css"),{
 });
 assert.deepEqual(css.warnings,[]);
 emit("style.css",css.code);
+
+// The IntelliJ plugin packs the pages as resources, so it needs a folder rather than an archive.
+if (intellij) {
+  const pages = fileURLToPath(new URL("../../intellij/build/pages/review-desk/",import.meta.url));
+  rmSync(pages,{recursive:true,force:true});
+  cpSync(stage,pages,{recursive:true});
+  console.log(pages);
+  staging.remove();
+  process.exit();
+}
 
 const icon = readFileSync(new URL("./icon.svg",import.meta.url));
 manifest.icons = {};

@@ -29,11 +29,12 @@ function connectionFields() {
   $("account").parentElement.hidden = !cloud && kind !== "datacenter";
   $("account").required = cloud || kind === "datacenter";
   $("account").value = saved.account || "";
-  $("token").parentElement.hidden = azure;
+  $("token").parentElement.hidden = azure && !ide;
   $("token").required = !azure;
   $("token").value = "";
   $("connectionName").value = saved.name || "";
-  $("authHint").textContent = azure ? "Sign in to Azure DevOps in this browser." :
+  if (ide) $("tokenHint").textContent = "Saved in the IDE's password storage. Leave empty to keep the token already saved for this server.";
+  $("authHint").textContent = ide ? "Enter an Azure DevOps personal access token with Code (Read & write) access." : azure ? "Sign in to Azure DevOps in this browser." :
     cloud ? "Use a scoped Bitbucket API token and your Atlassian email." :
     "Enter a personal access token for this HTTPS server. Grant only the repository access you need.";
 }
@@ -61,6 +62,7 @@ function showConnections() {
       if (!confirm("Remove " + connectionName(c) + "?")) return;
       list.splice(i,1);
       localStorage.setItem(connectionsKey,JSON.stringify(list));
+      if (ide && !list.some(x => x.server === c.server)) await ide.forget(c.server);
       if (live && c.provider) await setToken(c,"");
       if (on) {
         if (list.length) useConnection(list[0]); else localStorage.removeItem(settingsKey);
@@ -71,6 +73,7 @@ function showConnections() {
     return row;
   }));
   $("savedConnections").parentElement.hidden = !list.length;
+  $("newConnection").hidden = !list.length; // It clears the form, so offer it only once a connection is saved.
   connectionPicker();
 }
 showConnections();
@@ -83,6 +86,11 @@ $("newConnection").onclick = () => {
 connectionFields();
 selectProvider.onchange = connectionFields;
 $("serverUrl").oninput = () => { $("token").value = ""; };
+// Name the first empty or invalid field next to the Save button as well as in the browser's own hint.
+$("serverForm").addEventListener("invalid",event => {
+  const first = $("serverForm").querySelector("input:invalid");
+  if (event.target === first) say("serverStatus",first.closest("label").querySelector("span").textContent + ": " + first.validationMessage,true);
+},true);
 $("serverForm").onsubmit = async event => {
   event.preventDefault();
   try {
@@ -93,7 +101,8 @@ $("serverForm").onsubmit = async event => {
     if (kind === "bitbucket" && next.server !== "https://bitbucket.org") throw Error("Use bitbucket.org for Bitbucket Cloud.");
     if (kind !== "azure" && (!validRepo(next.p,next.r,kind) || !$("token").value.trim())) throw Error("Check the namespace, repository and access token.");
     const origin = new URL(apiBase(kind,next.server)).origin;
-    if (live && !await (globalThis.browser || chrome).permissions.request({origins:[origin+"/*"]})) throw Error("Access to " + origin + " was not granted.");
+    if (ide) await ide.connect(next.server,$("token").value.trim());
+    else if (live && !await (globalThis.browser || chrome).permissions.request({origins:[origin+"/*"]})) throw Error("Access to " + origin + " was not granted.");
     if (kind !== "azure" && $("account").required) next.account = $("account").value.trim();
     if ($("connectionName").value.trim()) next.name = $("connectionName").value.trim();
     if (live && kind !== "azure") await setToken(next,$("token").value.trim());

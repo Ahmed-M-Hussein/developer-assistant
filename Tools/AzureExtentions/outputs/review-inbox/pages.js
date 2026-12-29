@@ -229,7 +229,8 @@ async function files(pr) {
     blame.hidden = String(change.changeType).includes("delete") || imagePattern.test(path);
     const reviewLabel = element("label",null,"check"), reviewBox = element("input");
     reviewBox.type = "checkbox"; reviewLabel.append(reviewBox," Reviewed");
-    actions.append(comment,blame,copyButton(absolute(prPage(prId,"Files",{base,target,path})),"Copy link"),link(providerNames[provider]+" ↗",azurePR(prId,"Files",{path}),true),reviewLabel);
+    const deleted = String(change.changeType).includes("delete");
+    actions.append(comment,blame,deleted ? "" : ideButton([path,change.originalPath],() => card.line || 1),copyButton(absolute(prPage(prId,"Files",{base,target,path})),"Copy link"),link(providerNames[provider]+" ↗",azurePR(prId,"Files",{path}),true),reviewLabel);
     head.append(name,stats,flag,actions);
     const body = element("div",null,"cardbody"), blameBody = element("div",null,"cardbody");
     blameBody.hidden = true;
@@ -273,6 +274,7 @@ async function files(pr) {
         const canComment = pr.status === "active";
         const result = await compareFile(holder,path,change.originalPath,kind,beforeCommit,afterCommit,prefs,{annotations,onLine:canComment ? (side,line,row) => openComment(card,side,line,row) : null});
         card.after = result.after;
+        card.line = result.stats?.line;
         card.body.replaceChildren(holder);
         card.stats.replaceChildren();
         if (result.stats) card.stats.append(element("span","+" + result.stats.added,"plus"),element("span","−" + result.stats.removed,"minus"));
