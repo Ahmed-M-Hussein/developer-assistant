@@ -1,8 +1,25 @@
 <idea-plugin>
     <id>developer-assistant.review-desk</id>
     <name>Review Desk</name>
-    <vendor>Developer Assistant</vendor>
-    <description><![CDATA[Search, review and complete Azure DevOps pull requests in a tool window.]]></description>
+    <vendor url="https://github.com/Ahmed-M-Hussein/developer-assistant">Ahmed M. Hussein</vendor>
+    <description><![CDATA[
+<p>Review your Azure DevOps pull requests in a tool window, without leaving the IDE.</p>
+<ul>
+  <li>Find pull requests with search, filters and saved searches</li>
+  <li>Read diffs, reply to threads, vote, and complete, abandon or retarget pull requests</li>
+  <li>Compare branches and follow the pull requests of a release</li>
+  <li>Open a changed file from your local copy at its first change</li>
+</ul>
+<p>Works with Azure DevOps Services and your own Azure DevOps server, over HTTPS. You sign in with a personal access token that has Code (Read &amp; write) access. The token is kept in the IDE's password storage and is sent only to the server you enter.</p>
+<p>To start, open <b>View | Tool Windows | Review Desk</b>. See the <a href="https://github.com/Ahmed-M-Hussein/developer-assistant/blob/main/Tools/AzureExtentions/intellij/INSTALL.md">setup guide</a> and the <a href="https://github.com/Ahmed-M-Hussein/developer-assistant/tree/main/Tools/AzureExtentions">source code</a>. Review Desk is an independent project and is not affiliated with Microsoft.</p>
+    ]]></description>
+    <change-notes><![CDATA[
+<ul>
+  <li>First version on JetBrains Marketplace</li>
+  <li>Your connection is kept after the IDE closes</li>
+  <li>Export your settings from Settings | Export and import</li>
+</ul>
+    ]]></change-notes>
     <depends>com.intellij.modules.platform</depends>
     <depends>com.intellij.modules.vcs</depends>
     <extensions defaultExtensionNs="com.intellij">
