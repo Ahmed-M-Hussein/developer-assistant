@@ -1,6 +1,11 @@
-# Install Review Desk for VS Code
+# Review Desk for Azure DevOps
 
-Review Desk shows your Azure DevOps pull requests, branches and releases in a VS Code tab.
+Review Desk shows your Azure DevOps pull requests, branches and releases in a VS Code tab. This is a preview.
+
+- Read diffs, reply to threads, vote, and complete or retarget pull requests
+- Compare branches and follow the pull requests of a release
+- Open a changed file from your local copy at the first change
+- Works with Azure DevOps Services and your own server, over HTTPS
 
 ## You need
 
@@ -8,11 +13,13 @@ Review Desk shows your Azure DevOps pull requests, branches and releases in a VS
 - An Azure DevOps server that uses HTTPS
 - An Azure DevOps personal access token with **Code (Read & write)** access
 
-## Install the extension
+## Install from a file
+
+Skip this if you installed Review Desk from the Marketplace.
 
 1. In VS Code, open the **Extensions** view.
 2. Select **…** at the top of the view, then **Install from VSIX**.
-3. Choose `Review-Desk-2.4.1-VSCode.vsix`.
+3. Choose `Review-Desk-2.4.2-VSCode.vsix`.
 
 ## Connect to Azure DevOps
 

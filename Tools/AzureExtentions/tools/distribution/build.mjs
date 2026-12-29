@@ -121,8 +121,9 @@ if (vscode) {
   emit("extension.vsixmanifest",`<?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011">
 <Metadata><Identity Language="en-US" Id="${info.name}" Version="${info.version}" Publisher="${info.publisher}"/><DisplayName>${info.displayName}</DisplayName>
-<Description xml:space="preserve">${info.description}</Description><Categories>${info.categories}</Categories><Icon>extension/icon.png</Icon>
-<Properties><Property Id="Microsoft.VisualStudio.Code.Engine" Value="${info.engines.vscode}"/><Property Id="Microsoft.VisualStudio.Code.ExtensionKind" Value="${info.extensionKind}"/></Properties></Metadata>
+<Description xml:space="preserve">${info.description}</Description><Tags>${info.keywords}</Tags><Categories>${info.categories}</Categories><GalleryFlags>Public Preview</GalleryFlags><Icon>extension/icon.png</Icon>
+<Properties><Property Id="Microsoft.VisualStudio.Code.Engine" Value="${info.engines.vscode}"/><Property Id="Microsoft.VisualStudio.Code.ExtensionKind" Value="${info.extensionKind}"/>
+<Property Id="Microsoft.VisualStudio.Services.Links.Source" Value="${info.repository.url}"/><Property Id="Microsoft.VisualStudio.Services.Links.Support" Value="${info.repository.url}/issues"/></Properties></Metadata>
 <Installation><InstallationTarget Id="Microsoft.VisualStudio.Code"/></Installation><Dependencies/>
 <Assets><Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true"/>
 <Asset Type="Microsoft.VisualStudio.Services.Content.Details" Path="extension/readme.md" Addressable="true"/>
