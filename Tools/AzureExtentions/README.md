@@ -6,7 +6,7 @@ Review Desk brings Azure DevOps, GitHub, GitLab and Bitbucket into one browser e
 
 - **Chrome or Edge** — Extract [Review Desk for Chrome](downloads/Review-Desk-2.4.0.zip), enable Developer mode on the browser's Extensions page and select **Load unpacked**. Choose the folder containing `manifest.json`.
 - **Firefox 140 or later** — Download [Review Desk for Firefox](downloads/Review-Desk-2.4.0-Firefox.zip). Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and select the ZIP. This unsigned build lasts until Firefox restarts.
-- **IntelliJ and other JetBrains IDEs** — Preview, Azure DevOps only. Download the [IntelliJ plugin](https://github.com/Ahmed-M-Hussein/developer-assistant/releases/tag/review-desk-intellij-v2.4.1) and follow its [install guide](intellij/INSTALL.md). To build it yourself, see [intellij](intellij/README.md).
+- **IntelliJ and other JetBrains IDEs** — Preview, Azure DevOps only. Download the [IntelliJ plugin](https://github.com/Ahmed-M-Hussein/developer-assistant/releases/tag/review-desk-intellij-v2.4.2) and follow its [install guide](intellij/INSTALL.md). To build it yourself, see [intellij](intellij/README.md).
 - **VS Code** — Preview, Azure DevOps only. Download the [VS Code extension](https://github.com/Ahmed-M-Hussein/developer-assistant/releases/tag/review-desk-vscode-v2.4.1) and follow its [install guide](vscode/INSTALL.md). To build it yourself, see [vscode](vscode/README.md).
 
 ## Connect a repository

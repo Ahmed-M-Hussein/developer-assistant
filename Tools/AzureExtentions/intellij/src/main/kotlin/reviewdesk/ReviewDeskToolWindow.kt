@@ -1,10 +1,14 @@
 package reviewdesk
 
+import com.google.gson.Gson
+import com.google.gson.JsonObject
+import com.google.gson.JsonSyntaxException
 import com.intellij.credentialStore.CredentialAttributes
 import com.intellij.credentialStore.generateServiceName
 import com.intellij.ide.BrowserUtil
 import com.intellij.ide.passwordSafe.PasswordSafe
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
@@ -35,6 +39,10 @@ import org.cef.network.CefResponse
 import java.net.URI
 import java.net.URLDecoder
 import java.net.http.HttpClient
+import java.nio.file.Files
+import java.nio.file.NoSuchFileException
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import java.time.Duration
 import java.util.Optional
 import java.util.concurrent.ConcurrentHashMap
@@ -129,6 +137,8 @@ private class PluginResponse(private val project: Project) : CefResourceHandler 
                     body == null -> page(path)
                     path == "/_open" -> openLocalFile(project, body)
                     path == "/_save" -> saveFile(project, body)
+                    path == "/_state" -> SavedSettings.reply()
+                    path == "/_store" -> SavedSettings.store(body)
                     else -> azure.handle(path, body)
                 }
             } catch (e: Exception) {
@@ -177,6 +187,31 @@ private class PluginResponse(private val project: Project) : CefResourceHandler 
             HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(30)).followRedirects(HttpClient.Redirect.NEVER)
                 .sslContext(CertificateManager.getInstance().sslContext).build()
         }
+    }
+}
+
+/** The page's settings, without tokens. Written at once, because the IDE can close without saving its own settings. */
+private object SavedSettings {
+    private val file = Path.of(PathManager.getConfigPath(), "review-desk.json")
+    private class Change(val key: String? = null, val value: String? = null)
+
+    private fun read(): JsonObject =
+        try { Gson().fromJson(Files.readString(file), JsonObject::class.java) ?: JsonObject() }
+        catch (e: NoSuchFileException) { JsonObject() }
+        catch (e: JsonSyntaxException) { JsonObject() }
+
+    @Synchronized fun reply() = Reply(200, "application/json", read().toString().toByteArray())
+
+    @Synchronized fun store(json: String): Reply {
+        val change = Gson().fromJson(json, Change::class.java)
+        val key = change?.key ?: return AzureClient.message(400, "Invalid request.")
+        val settings = read()
+        if (change.value == null) settings.remove(key) else settings.addProperty(key, change.value)
+        // Replace the file in one step, so closing the IDE halfway cannot damage it.
+        val next = file.resolveSibling("review-desk.json.tmp")
+        Files.writeString(next, settings.toString())
+        Files.move(next, file, StandardCopyOption.REPLACE_EXISTING)
+        return AzureClient.message(200, "Saved.")
     }
 }
 

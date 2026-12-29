@@ -10,10 +10,10 @@ Review Desk shows your Azure DevOps pull requests, branches and releases in a to
 
 ## Install the plugin
 
-1. Extract this `.tgz` file. Keep `review-desk-intellij-2.4.1.zip` as it is; do not extract the ZIP.
+1. Extract this `.tgz` file. Keep `review-desk-intellij-2.4.2.zip` as it is; do not extract the ZIP.
 2. In the IDE, open **Settings** (**Preferences** on some Macs) and select **Plugins**.
 3. Select the gear icon at the top, then **Install Plugin from Disk**.
-4. Choose `review-desk-intellij-2.4.1.zip` and select **OK**. Restart the IDE if it asks.
+4. Choose `review-desk-intellij-2.4.2.zip` and select **OK**. Restart the IDE if it asks.
 
 ## Connect to Azure DevOps
 

@@ -1,13 +1,9 @@
-import groovy.json.JsonSlurper
-
 plugins {
     kotlin("jvm") version "1.9.25"
     id("org.jetbrains.intellij.platform") version "2.2.1"
 }
 
-// One version for the VS Code extension and this plugin.
-val manifest = JsonSlurper().parse(file("../vscode/package.json")) as Map<*, *>
-version = manifest["version"] as String
+version = "2.4.2"
 
 repositories {
     mavenCentral()
