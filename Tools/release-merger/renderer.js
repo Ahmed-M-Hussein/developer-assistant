@@ -674,6 +674,7 @@ function render() {
   $('followControl').hidden = !busy();
   $('orderCount').hidden = busy();
   $('conflict').hidden = state.status !== 'conflict';
+  $('aiReport').hidden = !showRun || !state.items.some((item) => item.ai);
   $('banner').hidden = !['done', 'error', 'aborted'].includes(state.status);
 
   const items = showRun ? state.items : cfg.branches.map((name) => ({ name, status: 'pending' }));

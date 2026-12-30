@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     tags: ['codepush-desk-v*']
-    paths: ['Tools/codepush-desk/**', 'test/codepush-desk.test.cjs', '.github/workflows/codepush-desk.yml', '.github/sign-windows.ps1']
+    paths: ['Tools/codepush-desk/**', 'test/codepush-desk.test.cjs', '.github/workflows/codepush-desk.yml', '.github/sign-windows.ps1', '.github/store/**']
 permissions:
   contents: read
 jobs:
@@ -34,10 +34,13 @@ jobs:
       - name: Package desktop app
         run: |
           platform=${{ matrix.platform }}
-          node_modules/.bin/electron-packager . "CodePush Desk" --platform="$platform" --arch=x64 --out=dist --ignore='^/(dist|build)($|/)'
+          options=()
+          [[ "$platform" == win32 ]] && options=(--icon=build/icon.ico)
+          node_modules/.bin/electron-packager . "CodePush Desk" --platform="$platform" --arch=x64 --out=dist --ignore='^/(dist|build)($|/)' "${options[@]}"
           cd "dist/CodePush Desk-$platform-x64"
           case "$platform" in
             win32)
+              pwsh -NoProfile -File ../../../../.github/store/pack-msix.ps1 codepush-desk .
               pwsh -NoProfile -File ../../../../.github/sign-windows.ps1 'CodePush Desk.exe'
               7z a -tzip ../CodePush-Desk-Windows-x64.zip ./* ;;
             linux) tar -czf ../CodePush-Desk-Linux-x64.tar.gz . ;;
@@ -46,6 +49,14 @@ jobs:
         with:
           name: CodePush-Desk-${{ matrix.platform }}
           path: Tools/codepush-desk/dist/CodePush-Desk-*
+          if-no-files-found: error
+          compression-level: 0
+      # For Partner Center only. The package is unsigned, so it is not attached to the GitHub release.
+      - uses: actions/upload-artifact@v4
+        if: matrix.platform == 'win32'
+        with:
+          name: Store-CodePush-Desk
+          path: Tools/codepush-desk/dist/store/*.msix
           if-no-files-found: error
           compression-level: 0
   publish:

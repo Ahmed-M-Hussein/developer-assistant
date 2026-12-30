@@ -173,6 +173,7 @@ textarea { min-height: 7.5rem; resize: vertical; }
 textarea.short { min-height: 4.5rem; }
 .field-info { color: var(--muted); font-size: .75rem; line-height: 1.4; margin-top: .5rem; overflow-wrap: anywhere; }
 .field-info.error { color: var(--error); }
+.field-info a { color: var(--accent); }
 .queue-section { margin-top: 1.625rem; padding-top: 1.125rem; border-top: 1px solid var(--line); }
 .queue-heading { display: flex; gap: .5rem; align-items: center; justify-content: space-between; margin-bottom: .5rem; flex-wrap: wrap; }
 .queue-heading h3 { display: flex; align-items: center; gap: .5rem; font-size: .875rem; }

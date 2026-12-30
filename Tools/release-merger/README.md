@@ -24,6 +24,8 @@ Select **AI** in the title bar to choose a provider (Claude or OpenAI, including
 
 Conflicted file contents are sent to the chosen provider.
 
+**Report AI output** in AI settings, and in the main view once AI has worked on a run, opens a public GitHub issue. Nothing is sent until you submit it there.
+
 ## Package as a macOS app
 
 ```bash
