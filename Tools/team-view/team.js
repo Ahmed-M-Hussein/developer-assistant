@@ -1339,8 +1339,9 @@ function summaryCards(lines) {
 // ---------- thank-you pages
 // The lead's text is kept on this computer: one shared message, plus messages and facts edited for one person.
 function thanksDraft(v) {
-  const D = { template: 'laurel', size: 'medium', from: '', role: '', message: v.message, messages: {}, facts: {}, tone: '', opening: '', stats: null, statsBy: {}, skip: [] };
+  const D = { template: 'laurel', size: 'medium', from: '', role: '', message: v.message, messages: {}, facts: {}, tone: '', textSize: 1, colors: {}, art: true, title: '', opening: '', map: false, chart: false, logo: '', stats: null, statsBy: {}, skip: [] };
   try { Object.assign(D, JSON.parse(localStorage.getItem('ta-thanks') || '{}')); } catch { /* default */ }
+  // auto: the ready-made message that suits each person's statistics. evaluation: a message about their own work. shared: one text for all.
   if (!D.mode) D.mode = D.message === v.message ? 'auto' : 'shared';
   if (!v.templates.some(([id]) => id === D.template)) D.template = 'laurel';
   const category = () => v.templates.find(([id]) => id === D.template)[2];
@@ -1359,14 +1360,43 @@ function thanksDraft(v) {
     D,
     save: () => { try { localStorage.setItem('ta-thanks', JSON.stringify(D)); } catch { errToast('Your text could not be saved on this computer.'); } },
     factsKey, category,
-    pageOf: (dev) => ({ dev, given: { personal: D.messages[factsKey(dev)], message: D.mode === 'shared' ? D.message : undefined, tone: D.tone, opening: D.opening, facts: D.facts[factsKey(dev)], stats: D.statsBy[factsKey(dev)] ?? D.stats ?? undefined, from: D.from, role: D.role, date: today } }),
+    pageOf: (dev) => ({ dev, given: { personal: D.messages[factsKey(dev)], message: D.mode === 'shared' ? D.message : undefined, matched: D.mode === 'auto', tone: D.tone, textSize: D.textSize, colors: D.colors, art: D.art, title: D.title, opening: D.opening, facts: D.facts[factsKey(dev)], stats: D.statsBy[factsKey(dev)] ?? D.stats ?? undefined, from: D.from, role: D.role, map: D.map, chart: D.chart, logo: D.logo, date: today } }),
   };
 }
 // Pages are drawn in shadow roots so their print styles stay out of the app.
 function thanksSheet(v, label) {
   const node = el('div', { class: 'sheet', role: 'img', 'aria-label': label });
   const root = node.attachShadow({ mode: 'open' });
-  return { node, draw: (html) => { root.innerHTML = `<style>${v.css}</style>${html}`; } };
+  const fit = () => fitMessage(root);
+  return { node, fit, draw: (html) => { root.innerHTML = `<style>${v.css}</style>${html}`; return fit(); } };
+}
+// Reduces the message only when the page would overflow. Returns the reduction, 1 for none. The sheet must be on screen.
+function fitMessage(root) {
+  const copy = root.querySelector('.copy'), p = copy?.querySelector('p');
+  if (!p || !copy.clientHeight) return 1;
+  p.dataset.size ??= parseFloat(p.style.fontSize);
+  const fits = (k) => {
+    p.style.fontSize = `${p.dataset.size * k}em`;
+    return copy.lastElementChild.getBoundingClientRect().bottom - copy.firstElementChild.getBoundingClientRect().top <= copy.getBoundingClientRect().height;
+  };
+  if (fits(1)) return 1;
+  let low = .02, high = 1;
+  for (let i = 0; i < 9; i++) { const k = (low + high) / 2; if (fits(k)) low = k; else high = k; }
+  fits(low);
+  return low;
+}
+// A menu that fills the message box; the text can then be edited.
+function thanksReady(v, area, own) {
+  const menu = el('select', { onchange: () => { area.value = menu.value; menu.value = ''; area.dispatchEvent(new Event('input')); } },
+    el('option', { value: '' }, 'Choose a message…'), v.readyMade.map(([key, label, text]) => el('option', { value: text }, own && key === v.match ? `${label} (best match)` : label)));
+  return el('label', {}, 'Ready-made messages', menu);
+}
+function thanksTextSize({ D }, edited) {
+  const percent = () => `${Math.round(D.textSize * 100)}%`;
+  const shown = el('output', {}, percent());
+  return el('div', {}, el('label', {}, el('span', {}, 'Message text size: ', shown),
+    el('input', { type: 'range', min: 50, max: 200, step: 5, value: D.textSize * 100, oninput: (e) => { D.textSize = e.target.value / 100; shown.textContent = percent(); edited(); } })),
+  el('p', { class: 'note' }, 'Applies to everyone’s page. A long message is made smaller when needed to fit its page.'));
 }
 function thanksDesigns(v, { D, save }, onPick) {
   const items = v.templates.map(([id, label, group]) => {
@@ -1381,7 +1411,9 @@ function thanksDesigns(v, { D, save }, onPick) {
     for (const tab of tabs.children) tab.setAttribute('aria-pressed', String(tab.textContent === active));
     for (const t of items) t.button.setAttribute('aria-pressed', String(t.id === D.template));
     if (!strip.contains(items.find((t) => t.id === D.template).button)) {
-      strip.replaceChildren(...items.filter((t) => t.group === active).map((t) => t.button));
+      const visible = items.filter((t) => t.group === active);
+      strip.replaceChildren(...visible.map((t) => t.button));
+      for (const t of visible) t.sheet.fit();
     }
   };
   for (const group of groups) {
@@ -1404,14 +1436,72 @@ function thanksStats(v, chosen, onChange, values) {
 }
 const thanksSigner = (v, { D }, edited) => {
   const field = (label, key, placeholder) => el('label', {}, label, el('input', { type: 'text', maxlength: v.limits.name, dir: 'auto', value: D[key], placeholder, oninput: (e) => { D[key] = e.target.value; edited(); } }));
-  const opening = el('input', { type: 'text', maxlength: v.limits.opening, dir: 'auto', value: D.opening, placeholder: 'From the design', list: 'openings', oninput: (e) => { D.opening = e.target.value; edited(); } });
-  return el('div', { class: 'form' }, el('label', {}, 'Opening line above the name', opening), el('datalist', { id: 'openings' }, v.openings.map((o) => el('option', { value: o }))),
+  // Blank keeps each design's own text.
+  const worded = (label, key, list, placeholder, maxlength) => [el('label', {}, label, el('input', { type: 'text', maxlength, dir: 'auto', value: D[key], placeholder, list: `${key}-ideas`, oninput: (e) => { D[key] = e.target.value; edited(); } })),
+    el('datalist', { id: `${key}-ideas` }, list.map((text) => el('option', { value: text })))];
+  return el('div', { class: 'form' }, worded('Title', 'title', v.titles, 'Type any title, or choose one'), worded('Opening line above the name', 'opening', v.openings, 'From the design', v.limits.opening),
     el('div', { class: 'row2' }, field('Signed by', 'from', 'Your name'), field('Your title', 'role', 'Engineering Manager')));
 };
+// Redraws the picture as a small PNG: any image type works, and it stays light enough to save with the draft.
+async function readLogo(file) {
+  const url = await new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = () => reject(r.error); r.readAsDataURL(file); });
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  const fit = Math.min(800 / img.naturalWidth, 320 / img.naturalHeight), scale = file.type === 'image/svg+xml' ? fit : Math.min(1, fit);
+  const canvas = el('canvas');
+  canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+  canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/png');
+}
+// Colors belong to one design, so switching designs never mixes them.
+function thanksColors(v, { D }, edited) {
+  const pickers = el('div', { class: 'thanks-colors' }), legend = el('legend');
+  const reset = el('button', { type: 'button', onclick: () => { delete D.colors[D.template]; draw(); edited(); } }, 'Restore design colors');
+  const draw = () => {
+    const id = D.template, own = v.palettes[id];
+    legend.textContent = `Colors of ${v.templates.find((t) => t[0] === id)[1]}`;
+    reset.disabled = !D.colors[id];
+    pickers.replaceChildren(...[['paper', 'Page'], ['title', 'Title'], ['ink', 'Name and text'], ['accent', 'Details'], ['art', 'Artwork']].filter(([key]) => own[key]).map(([key, label]) => el('label', {},
+      el('input', { type: 'color', value: D.colors[id]?.[key] ?? own[key], oninput: (e) => { (D.colors[id] ??= {})[key] = e.target.value; reset.disabled = false; edited(); } }), el('span', {}, label))));
+  };
+  draw();
+  return { draw, node: el('fieldset', { class: 'settings-section' }, legend, pickers, el('div', { class: 'btns' }, reset),
+    el('div', { class: 'thanks-stats thanks-art' }, el('label', {}, el('input', { type: 'checkbox', checked: D.art, onchange: (e) => { D.art = e.target.checked; edited(); } }), el('span', {}, 'Show top artwork'))), el('p', { class: 'note' }, 'Colors apply to everyone’s page in this design. Clear the checkbox to remove drawings and emblems from every design; frames, backgrounds and commit charts stay.')) };
+}
+// Commit map, commit chart and logo, for everyone's page.
+function thanksExtras({ D }, edited) {
+  const check = (key, label) => el('label', {}, el('input', { type: 'checkbox', checked: D[key], onchange: (e) => { D[key] = e.target.checked; edited(); } }), el('span', {}, label));
+  const logo = el('div', { class: 'thanks-logo' });
+  const file = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/svg+xml', hidden: true, onchange: async () => {
+    const [picked] = file.files;
+    file.value = '';
+    if (!picked) return;
+    try { D.logo = await readLogo(picked); } catch { errToast('This image could not be read. Choose a PNG, JPEG, WebP or SVG file.'); return; }
+    drawLogo();
+    edited();
+  } });
+  const drawLogo = () => logo.replaceChildren(
+    ...(D.logo ? [el('img', { src: D.logo, alt: 'Your logo' })] : []),
+    el('button', { type: 'button', onclick: () => file.click() }, D.logo ? 'Replace logo' : 'Upload logo'),
+    ...(D.logo ? [el('button', { type: 'button', onclick: () => { D.logo = ''; drawLogo(); edited(); } }, 'Remove logo')] : []));
+  drawLogo();
+  return el('fieldset', { class: 'settings-section' }, el('legend', {}, 'Commits and logo'),
+    el('div', { class: 'thanks-stats' }, check('map', 'Commit map (daily)'), check('chart', 'Commit chart (monthly)')),
+    file, logo, el('p', { class: 'note' }, 'Shown on everyone’s page. The logo is printed at the bottom and stays on this computer.'));
+}
 async function generateThanks(v, template, pages, button) {
   button.disabled = true;
   try {
-    const f = await call('ta.thanksExport', { year: v.year, template, pages });
+    // The print window runs no scripts, so long messages are measured here at full size.
+    const drawn = await call('ta.thanksPreview', { year: v.year, pages, template });
+    const sheet = thanksSheet(v, 'Measuring');
+    sheet.node.classList.add('measure');
+    document.body.append(sheet.node);
+    const fitted = pages.map((p, i) => ({ ...p, given: { ...p.given, fit: sheet.draw(drawn[i][template]) } }));
+    sheet.node.remove();
+    const f = await call('ta.thanksExport', { year: v.year, template, pages: fitted });
     if (f) toast(`Saved ${f.split('/').pop()}`);
   } catch (e) { errToast(e.message); } finally { button.disabled = false; }
 }
@@ -1441,11 +1531,11 @@ function thanksAll(v) {
     generate.disabled = !k;
     all.textContent = k < v.devs.length ? 'Select all' : 'Clear selection';
     for (const c of cards) {
-      c.caption.textContent = D.messages[draft.factsKey(c.dev)]?.[draft.category()] != null ? 'Personal message' : D.mode === 'auto' ? 'From evaluation' : 'Shared message';
+      c.caption.textContent = D.messages[draft.factsKey(c.dev)]?.[draft.category()] != null ? 'Personal message' : { auto: 'Matched to statistics', evaluation: 'From evaluation', shared: 'Shared message' }[D.mode];
       c.box.checked = !D.skip.includes(c.dev); c.node.classList.toggle('off', !c.box.checked);
     }
   };
-  const designs = thanksDesigns(v, draft, () => { count(); draw(); });
+  const designs = thanksDesigns(v, draft, () => { count(); colors.draw(); draw(); });
   const draw = thanksDrawer(async (current) => {
     const [samples, pages] = await Promise.all([
       call('ta.thanksPreview', { year: v.year, pages: [pageOf(v.devs[0])] }),
@@ -1457,16 +1547,20 @@ function thanksAll(v) {
   });
   const redraw = debounce(draw, 300);
   const edited = () => { save(); redraw(); };
-  const shared = el('textarea', { rows: 4, maxlength: v.limits.message, dir: 'auto', value: D.message, hidden: D.mode !== 'shared', oninput: (e) => { D.message = e.target.value; edited(); } });
-  const tone = el('label', { hidden: D.mode === 'shared' }, 'Way of saying it', el('select', { onchange: (e) => { D.tone = e.target.value; edited(); } },
+  const colors = thanksColors(v, draft, edited);
+  const shared = el('textarea', { rows: 8, dir: 'auto', value: D.message, hidden: D.mode !== 'shared', oninput: (e) => { D.message = e.target.value; edited(); } });
+  const ready = thanksReady(v, shared);
+  ready.hidden = D.mode !== 'shared';
+  const tone = el('label', { hidden: D.mode !== 'evaluation' }, 'Way of saying it', el('select', { onchange: (e) => { D.tone = e.target.value; edited(); } },
     [['', 'Match the design'], ...v.tones].map(([id, label]) => el('option', { value: id, selected: id === D.tone }, label))));
   const mode = el('select', { onchange: (e) => {
     D.mode = e.target.value;
-    shared.hidden = D.mode !== 'shared';
-    tone.hidden = D.mode === 'shared';
+    shared.hidden = ready.hidden = D.mode !== 'shared';
+    tone.hidden = D.mode !== 'evaluation';
     count();
     edited();
-  } }, el('option', { value: 'auto', selected: D.mode === 'auto' }, 'Personalize from evaluation'),
+  } }, el('option', { value: 'auto', selected: D.mode === 'auto' }, 'Match to each person’s statistics'),
+  el('option', { value: 'evaluation', selected: D.mode === 'evaluation' }, 'Describe each person’s work'),
   el('option', { value: 'shared', selected: D.mode === 'shared' }, 'Use a shared message'));
   const FIRST = v.statistics.slice(0, 4).map(([key]) => key);
   const picker = el('div', { hidden: !D.stats });
@@ -1482,11 +1576,11 @@ function thanksAll(v) {
     head('Thank-You Pages', 'One A4 page for each developer, drawn from their own year of commits. Set the design and message, check every page, then generate one PDF.', generate),
     designs.node,
     el('div', { class: 'card form thanks-settings' },
-      el('div', { class: 'form' }, el('label', {}, 'Default message', mode), shared, tone,
-        el('p', { class: 'note' }, 'Drafts name each developer’s recurring work, and the wording varies from person to person. Open a page to pick another wording or write your own.'),
+      el('div', { class: 'form' }, el('label', {}, 'Default message', mode), ready, shared, tone, thanksTextSize(draft, edited),
+        el('p', { class: 'note' }, 'Matching picks one of 10 ready-made messages from each person’s top statistics, and teammates get different ones where possible. Open a page to choose another or write your own.'),
         el('label', {}, 'Statistics', statsMode), picker,
         el('p', { class: 'note' }, 'The top 4 are the counts where each person stands highest in the team. Counts of zero are left out.')),
-      el('div', { class: 'form' }, thanksSigner(v, draft, edited),
+      el('div', { class: 'form' }, thanksSigner(v, draft, edited), colors.node, thanksExtras(draft, edited),
         el('div', { class: 'row2' },
           el('label', {}, 'Year', el('select', { onchange: (e) => go('thanks', { year: e.target.value }) }, v.years.map((y) => el('option', { value: y, selected: y === v.year }, y)))),
           el('label', {}, 'Preview size', size)))),
@@ -1501,10 +1595,11 @@ function thanksEditor(v) {
   let html = {};
   const show = () => big.draw(html[D.template] || '');
   const category = draft.category;
-  const automatic = () => pageOf(v.dev).given.message ?? v.suggestions[category()][0].tones[D.tone]?.[v.variant] ?? v.suggestions[category()][0].text;
+  const automatic = () => pageOf(v.dev).given.message ?? (D.mode === 'auto' ? v.matched : undefined) ?? v.suggestions[category()][0].tones[D.tone]?.[v.variant] ?? v.suggestions[category()][0].text;
   const currentText = () => D.messages[key]?.[category()] ?? automatic();
   const designs = thanksDesigns(v, draft, () => {
     updateMessage();
+    colors.draw();
     show();
   });
   const draw = thanksDrawer(async (current) => {
@@ -1516,12 +1611,13 @@ function thanksEditor(v) {
   });
   const redraw = debounce(draw, 200);
   const edited = () => { save(); redraw(); };
+  const colors = thanksColors(v, draft, edited);
   const personalize = (text) => {
     D.messages[key] ??= {};
     D.messages[key][category()] = text;
     edited();
   };
-  const message = el('textarea', { rows: 5, maxlength: v.limits.message, dir: 'auto', oninput: (e) => personalize(e.target.value) });
+  const message = el('textarea', { rows: 9, dir: 'auto', oninput: (e) => personalize(e.target.value) });
   // Three choices: what to thank for, the tone, and the exact wording.
   let focus = 0, tone = '';
   const options = el('div', { class: 'wordings' });
@@ -1539,7 +1635,7 @@ function thanksEditor(v) {
         message.value = currentText();
         edited();
         mark();
-      } }, D.mode === 'auto' ? 'Restore automatic message' : 'Use shared message')));
+      } }, D.mode === 'shared' ? 'Use shared message' : 'Restore automatic message')));
     mark();
   };
   message.addEventListener('input', mark);
@@ -1552,15 +1648,16 @@ function thanksEditor(v) {
   const generate = el('button', { type: 'button', class: 'primary', onclick: () => generateThanks(v, D.template, [pageOf(v.dev)], generate) }, 'Generate Page');
   draw();
   return [
-    head(v.dev, 'The message, statistics and extra lines are used only on this page. The design, opening line and signature apply to everyone.', el('button', { type: 'button', onclick: () => go('thanks', { year: v.year }) }, 'All developers'), generate),
+    head(v.dev, 'The message, statistics and extra lines are used only on this page. The design, colors, title, text size, opening line, signature, commit map, commit chart and logo apply to everyone.', el('button', { type: 'button', onclick: () => go('thanks', { year: v.year }) }, 'All developers'), generate),
     designs.node,
     el('div', { class: 'thanks' },
       el('div', { class: 'card form' },
         el('div', { class: 'row2' },
           el('label', {}, 'Developer', el('select', { onchange: (e) => go('thanks', { dev: e.target.value, year: v.year }) }, v.devs.map((d) => el('option', { value: d, selected: d === v.dev }, d)))),
           el('label', {}, 'Year', el('select', { onchange: (e) => go('thanks', { dev: v.dev, year: e.target.value }) }, v.years.map((y) => el('option', { value: y, selected: y === v.year }, y))))),
-        el('label', {}, 'Personal message', message),
-        el('p', { class: 'note' }, 'Select a wording below to use it, or write your own. Suggestions come from changed files and commit descriptions. Your edits stay separate by category and year.'),
+        thanksReady(v, message, true),
+        el('label', {}, 'Personal message', message), thanksTextSize(draft, edited),
+        el('p', { class: 'note' }, 'Choose a ready-made message, select a wording below, or write your own. The wordings below come from changed files and commit descriptions. Your edits stay separate by category and year.'),
         options,
         el('fieldset', { class: 'settings-section' }, el('legend', {}, `Statistics from ${v.year}`), stats,
           el('p', { class: 'note' }, 'Features, bug fixes and code cleanups are estimated from commit messages and files.'),
@@ -1569,7 +1666,7 @@ function thanksEditor(v) {
         el('label', {}, 'Extra lines (optional)', facts),
         el('p', { class: 'note' }, `Up to ${v.limits.facts} lines of your own, printed under the statistics.`),
         el('div', { class: 'btns' }, el('button', { type: 'button', onclick: () => { D.facts[key] = v.facts; facts.value = v.facts.join('\n'); edited(); } }, 'Fill from git history')),
-        thanksSigner(v, draft, edited)),
+        thanksSigner(v, draft, edited), colors.node, thanksExtras(draft, edited)),
       big.node),
   ];
 }

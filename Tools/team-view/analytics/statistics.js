@@ -6,6 +6,7 @@ const STATS = [
 ];
 const TOP = 4;
 const years = new WeakMap(); // commit list → counts per developer
+const matches = new WeakMap(); // commit list → the statistic that picks each developer's message
 
 function count(commits) {
   const of = (test) => commits.filter(test).length;
@@ -24,6 +25,11 @@ function count(commits) {
 
 // values: every count for one developer. top: the counts where they stand highest in the team; equal standing keeps the order above.
 function statistics(commits, dev) {
+  const { values, top } = standing(commits, dev);
+  return { values, top, match: matching(commits).get(dev) || 'commits' };
+}
+
+function standing(commits, dev) {
   if (!years.has(commits)) {
     years.set(commits, new Map(Object.entries(Object.groupBy(commits, (c) => c.dev)).map(([d, list]) => [d, count(list)])));
   }
@@ -31,6 +37,21 @@ function statistics(commits, dev) {
   const ahead = (key) => [...team.values()].filter((v) => v[key] >= values[key]).length; // a shared count is no distinction
   const top = STATS.map(([key]) => key).filter((key) => values[key] > 0).sort((a, b) => ahead(a) - ahead(b)).slice(0, TOP);
   return { values, top };
+}
+
+// Each person's message follows one of their top statistics. Teammates get different ones while their own top statistics allow it.
+function matching(commits) {
+  if (!matches.has(commits)) {
+    const chosen = new Map(), used = new Set();
+    for (const dev of [...new Set(commits.map((c) => c.dev))].sort()) {
+      const { top } = standing(commits, dev);
+      const key = top.find((k) => !used.has(k)) || top[0];
+      used.add(key);
+      chosen.set(dev, key);
+    }
+    matches.set(commits, chosen);
+  }
+  return matches.get(commits);
 }
 
 module.exports = { STATS, TOP, statistics };

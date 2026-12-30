@@ -233,6 +233,7 @@ a.link:hover, button.link:hover { text-decoration: underline; background: none; 
 .thanks { display: grid; grid-template-columns: minmax(18rem, 1fr) auto; gap: 1.25rem; align-items: start; }
 .thanks .form textarea { min-height: 0; font: .875rem/1.5 var(--font); }
 .sheet { --scale: .62; width: calc(210mm * var(--scale)); height: calc(297mm * var(--scale)); overflow: hidden; background: #fff; box-shadow: 0 0 0 1px var(--line), var(--shadow); }
+.sheet.measure { --scale: 1; position: fixed; top: 0; left: -300mm; visibility: hidden; }
 .thumb-groups { display: grid; gap: .75rem; justify-items: start; }
 .thumb-groups .tabs { flex-wrap: wrap; max-width: 100%; }
 .thanks-settings textarea[hidden] { display: none; }
@@ -258,6 +259,12 @@ a.link:hover, button.link:hover { text-decoration: underline; background: none; 
 
 .thanks-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: .375rem .75rem; }
 .form .thanks-stats label { display: flex; align-items: center; gap: .5rem; font-weight: 400; }
+.thanks-colors { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin-bottom: .625rem; }
+.form .thanks-colors label { display: flex; align-items: center; gap: .5rem; font-weight: 400; }
+.thanks-colors input { width: 2.25rem; height: 1.75rem; min-height: 0; padding: .125rem; cursor: pointer; }
+.thanks-art { margin: .625rem 0; }
+.thanks-logo { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .75rem 0 .5rem; }
+.thanks-logo img { max-width: 10rem; max-height: 3rem; }
 .thanks-stats label:has(:disabled) { opacity: .5; }
 .toast { display: flex; align-items: flex-start; gap: .75rem; white-space: pre-line; }
 .toast span { min-width: 0; }

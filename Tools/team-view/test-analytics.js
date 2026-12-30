@@ -258,9 +258,9 @@ async function checkReviews(eng, scope) {
     assert.ok(custom.includes('&lt;img src=x&gt; &amp; thanks') && !custom.includes('<img') && !custom.includes('<b>Lead'), `${id} escapes text`);
     assert.ok(!custom.includes('<ul>') && custom.includes('Sample data'), `${id}: cleared facts stay cleared, demo is labelled`);
   }
-  assert.strictEqual(new Set(thanks.TEMPLATES.map(([id]) => id)).size, 17);
+  assert.strictEqual(new Set(thanks.TEMPLATES.map(([id]) => id)).size, 48);
   assert.deepStrictEqual(Object.fromEntries(Object.entries(Object.groupBy(thanks.TEMPLATES, (t) => t[2])).map(([group, items]) => [group, items.length])),
-    { Official: 4, Casual: 4, Application: 5, 'End of Year': 4 });
+    { Official: 6, Awards: 6, Casual: 6, Celebration: 6, Application: 6, Nature: 6, Minimal: 6, 'End of Year': 6 });
   assert.strictEqual(Object.values(data.calendar).reduce((sum, count) => sum + count, 0), yearCommits);
   const mapCells = (year, calendar) => [...thanks.page('commit-map', { ...data, year, calendar }).matchAll(/<rect [^>]+>/g)]
     .slice(0, -5).map(([cell]) => cell); // exclude the five legend swatches
@@ -270,10 +270,10 @@ async function checkReviews(eng, scope) {
   assert.ok(leap[59].includes('y="42.00"') && leap[59].includes('#074b42'));
   assert.ok(leap[365].includes('y="36.00"') && leap[365].includes('#9ddcc2'));
   assert.ok(leap[0].includes('#e1e9e6'));
-  assert.strictEqual(new Set(Object.values(data.messages).map(([m]) => m.text)).size, 4);
+  assert.strictEqual(new Set(Object.values(data.messages).map(([m]) => m.text)).size, 5, 'one default per tone in use');
   for (const [id, , category] of thanks.TEMPLATES) {
     const suggestions = data.messages[category];
-    assert.ok(suggestions.every((m) => m.text.includes('Sara') && m.text.length <= thanks.LIMITS.message));
+    assert.ok(suggestions.every((m) => m.text.includes('Sara') && m.text.length <= 320));
     assert.ok(thanks.page(id, data).includes(suggestions[0].text));
     assert.ok(!thanks.page(id, data, { message: '' }).includes(suggestions[0].text));
     const custom = thanks.page(id, data, { personal: { Casual: 'My note' }, message: 'Shared text' });
@@ -285,13 +285,52 @@ async function checkReviews(eng, scope) {
     assert.deepStrictEqual(Object.keys(tones).sort(), thanks.TONES.map(([id]) => id).sort());
     for (const texts of Object.values(tones)) {
       assert.strictEqual(new Set(texts).size, 4);
-      assert.ok(texts.every((t) => t.includes(d.dev.split(' ')[0]) && t.length <= thanks.LIMITS.message && !/undefined|NaN|  /.test(t)), texts.join('\n'));
+      assert.ok(texts.every((t) => t.includes(d.dev.split(' ')[0]) && t.length <= 320 && !/undefined|NaN|  /.test(t)), texts.join('\n'));
     }
   }
   const everyone = demo.options().devs.map((dev) => thanks.collect(demo, year, dev).variant);
   assert.strictEqual(new Set(everyone).size, 4);
   assert.ok(thanks.page('laurel', data, { tone: 'numbers' }).includes(data.messages.Official[0].tones.numbers[data.variant]));
   assert.ok(thanks.page('laurel', data, { tone: 'nope' }).includes(data.messages.Official[0].text));
+  // Titles: the design's own unless the lead writes one, at a size that shrinks with its length.
+  const titled = (id, title) => thanks.page(id, data, { title }).match(/<div class="title"[^>]*font-size:([\d.]+)mm"><span>([^<]*)<\/span>/).slice(1);
+  for (const [id] of thanks.TEMPLATES) {
+    assert.strictEqual(titled(id, '')[1], titled(id, undefined)[1]);
+    assert.ok(titled(id, '')[1]);
+    assert.strictEqual(titled(id, ' <b>Hi ')[1], '&lt;b&gt;Hi');
+    assert.ok(+titled(id, 'Certificate of outstanding contribution to the whole engineering team')[0] < +titled(id, 'Hi')[0], id);
+  }
+  // Colors apply to their own design only, and only real colors get through.
+  for (const [id] of thanks.TEMPLATES) {
+    const own = thanks.PALETTES[id];
+    assert.ok(Object.values(own).every((hex) => /^#[0-9a-f]{6}$/.test(hex)), id);
+    const plain = thanks.page(id, data);
+    assert.strictEqual(thanks.page(id, data, { colors: { other: { paper: '#123456' }, [id]: { paper: 'red;}', extra: '#123456' } } }), plain);
+    const painted = thanks.page(id, data, { colors: { [id]: { paper: '#123456', art: '#0a7b3c' } } });
+    assert.ok(painted.includes('style="--paper:#123456"'), id);
+    if (own.art) assert.ok(painted.includes('#0a7b3c') && !painted.split('class="copy"')[0].includes(own.art), id);
+  }
+  // The artwork switch: on unless turned off.
+  for (const [id] of thanks.TEMPLATES) {
+    assert.ok(!thanks.page(id, data).includes(' plain"') && !thanks.page(id, data, { art: true }).includes(' plain"'));
+    assert.ok(thanks.page(id, data, { art: false }).includes(' plain"'), id);
+  }
+  // Messages have no length limit and keep their line breaks; the size is the lead's choice times the measured fit.
+  // One ready-made message per statistic; each person gets one from their own top statistics.
+  const ready = thanks.readyMade(year);
+  assert.deepStrictEqual(ready.map(([key]) => key).sort(), thanks.STATS.map(([key]) => key).sort());
+  assert.strictEqual(new Set(ready.map(([, , text]) => text)).size, 10);
+  assert.ok(ready.every(([, , text]) => text.includes(`throughout ${year}.\n\n`) && !text.includes('{')));
+  const team10 = demo.options().devs.map((dev) => thanks.collect(demo, year, dev)).filter((d) => d.commits);
+  assert.ok(team10.every((d) => d.stats.top.includes(d.stats.match) && d.matched === ready.find(([key]) => key === d.stats.match)[2]));
+  assert.strictEqual(new Set(team10.map((d) => d.matched)).size, team10.length, 'teammates get different messages');
+  assert.ok(none.matched.includes('outstanding performance'), 'an empty year still has a message');
+  assert.ok(thanks.page('laurel', data, { matched: true }).includes(data.matched));
+  assert.ok(thanks.page('laurel', data, { matched: true, message: 'Shared' }).includes('>Shared<'));
+  const long = Array(40).fill('A long line of thanks. '.repeat(10).trim()).join('\n');
+  assert.ok(thanks.page('laurel', data, { message: long }).includes(long));
+  const sized = (given) => thanks.page('laurel', data, given).match(/<p dir="auto" style="font-size:([^"]+)em">/)[1];
+  assert.deepStrictEqual([sized({}), sized({ textSize: 1.5 }), sized({ textSize: 1.5, fit: .5 }), sized({ textSize: 99 }), sized({ textSize: '1;color:red' })], ['1', '1.5', '0.75', '2', '1']);
   assert.ok(thanks.page('laurel', data, { opening: '<i>Cheers' }).includes('&lt;i&gt;Cheers'));
   // Only the matching test file should inform the testing message, even in a mixed commit.
   const fixture = {
@@ -354,6 +393,17 @@ async function checkReviews(eng, scope) {
   assert.strictEqual(data.stats.top.length, 4);
   const shown = (given) => (thanks.page('laurel', data, given).match(/<dt>/g) || []).length;
   assert.deepStrictEqual([shown({}), shown({ stats: [] }), shown({ stats: ['commits', 'nope'] })], [4, 0, 1]);
+  // The commit map, commit chart and logo are optional on every design.
+  const png = 'data:image/png;base64,iVBORw0KGgo=';
+  const plots = (id, given, d = data) => (thanks.page(id, d, given).match(/class="plot"/g) || []).length;
+  for (const [id] of thanks.TEMPLATES) {
+    assert.deepStrictEqual([plots(id, {}), plots(id, { map: true }), plots(id, { chart: true })], [0, id === 'commit-map' ? 0 : 1, 1], id);
+    assert.ok(thanks.page(id, data, { logo: png }).includes(`src="${png}"`));
+    assert.ok(!/NaN|Infinity|undefined/.test(thanks.page(id, none, { map: true, chart: true })), `${id} draws an empty year`);
+  }
+  const bars = [...thanks.page('laurel', { ...data, months: [10, 5, ...Array(10).fill(0)] }, { chart: true }).matchAll(/class="bar"[^>]* height="([\d.]+)"/g)].map((m) => +m[1]);
+  assert.deepStrictEqual(bars, [15, 7.5, ...Array(10).fill(0)]);
+  for (const logo of ['https://example.com/a.png', 'data:image/svg+xml;base64,AAAA', `${png}" onerror="x`, 5]) assert.ok(!thanks.page('laurel', data, { logo }).includes('<img'));
   assert.throws(() => thanks.page('constructor', data));
   assert.throws(() => thanks.page('nope', data, {}));
 

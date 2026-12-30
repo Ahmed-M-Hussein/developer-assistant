@@ -277,7 +277,7 @@ function createService({ userData, loadConfig, saveConfig, dialog, BrowserWindow
     const devs = e.members(thanks.yearScope(y)).filter((m) => m.commits).map((m) => m.dev).sort((a, b) => a.localeCompare(b));
     const who = devs.includes(dev) ? dev : devs[0];
     const data = who ? collectThanks(e, y, who) : null;
-    return { year: y, years: Array.from({ length: last - first + 1 }, (_, i) => last - i), devs, dev: who, facts: data?.facts || [], suggestions: data?.messages || [], variant: data?.variant || 0, tones: thanks.TONES, categoryTone: thanks.CATEGORY_TONE, openings: thanks.OPENINGS, statistics: thanks.STATS, stats: data?.stats, templates: thanks.TEMPLATES, message: thanks.MESSAGE, limits: thanks.LIMITS, css: thanks.CSS };
+    return { year: y, years: Array.from({ length: last - first + 1 }, (_, i) => last - i), devs, dev: who, facts: data?.facts || [], suggestions: data?.messages || [], variant: data?.variant || 0, tones: thanks.TONES, categoryTone: thanks.CATEGORY_TONE, openings: thanks.OPENINGS, titles: thanks.TITLES, readyMade: thanks.readyMade(y), match: data?.stats.match, matched: data?.matched, statistics: thanks.STATS, stats: data?.stats, templates: thanks.TEMPLATES, palettes: thanks.PALETTES, message: thanks.MESSAGE, limits: thanks.LIMITS, css: thanks.CSS };
   }
   // Kept until the engine is rebuilt, so typing a message does not recount everyone's year.
   const thanksData = new WeakMap();

@@ -1,8 +1,45 @@
 // The ways a thank-you page can say it: six tones with four wordings each, all about the same piece of work.
 // Say only what git shows. Never claim impact on customers, and never compare people.
 const TONES = [['formal', 'Formal'], ['warm', 'Warm'], ['cheerful', 'Cheerful'], ['short', 'Short'], ['numbers', 'By the numbers'], ['year', 'Looking back']];
-const CATEGORY_TONE = { Official: 'formal', Casual: 'cheerful', Application: 'warm', 'End of Year': 'year' };
+const CATEGORY_TONE = { Official: 'formal', Awards: 'formal', Casual: 'cheerful', Celebration: 'cheerful', Application: 'warm', Nature: 'warm', Minimal: 'short', 'End of Year': 'year' };
 const OPENINGS = ['Thank you', 'With gratitude', 'With appreciation', 'Well deserved', 'In recognition of', 'A note for', 'Cheers to', 'Hats off to', 'So glad we work together'];
+const TITLES = ['Certificate of Appreciation', 'Thank you', 'With gratitude', 'Outstanding work', 'Employee of the year', 'Bravo.', 'You rock!', 'Great work', 'Better together', 'Happy work anniversary', 'Welcome to the team', 'Farewell and thank you'];
+// Ready-made messages in a certificate style: one for each statistic, so each person can get the one that suits their year.
+// They name a strength, never a number, a piece of work or a teammate.
+const GENERIC = [
+  ['commits', 'Outstanding performance', `In recognition of your outstanding performance, exceptional dedication, and valuable contributions to our team’s success throughout {year}.
+
+Your technical excellence, professionalism, and commitment have made a significant impact on our achievements. We sincerely appreciate your efforts and look forward to our continued collaboration and even greater success in the coming year.`],
+  ['days', 'Consistency and reliability', `In recognition of your consistent commitment, reliability, and steady contributions to our team throughout {year}.
+
+Your dependability and professionalism have given the whole team confidence, day after day. We sincerely appreciate your dedication and look forward to our continued collaboration and success in the coming year.`],
+  ['features', 'Innovation and delivery', `In recognition of your creativity, initiative, and valuable contributions to bringing new ideas to life throughout {year}.
+
+Your technical skill and commitment to delivery have helped our product grow and our team move forward. We sincerely appreciate your efforts and look forward to building even more together in the coming year.`],
+  ['fixes', 'Problem solving', `In recognition of your exceptional problem solving, persistence, and dedication to the stability of our product throughout {year}.
+
+Your careful analysis and sense of responsibility have made our work stronger and more dependable. We sincerely appreciate your efforts and look forward to our continued collaboration in the coming year.`],
+  ['streak', 'Perseverance', `In recognition of your perseverance, sustained effort, and unwavering commitment to our team’s goals throughout {year}.
+
+Your focus and determination have kept our work moving forward, week after week. We sincerely appreciate your dedication and look forward to achieving even greater success together in the coming year.`],
+  ['areas', 'Versatility', `In recognition of your versatility, adaptability, and valuable contributions across many parts of our work throughout {year}.
+
+Your broad knowledge and willingness to take on new challenges have been a true asset to our team. We sincerely appreciate your efforts and look forward to our continued collaboration in the coming year.`],
+  ['files', 'Thoroughness', `In recognition of your thoroughness, strong work ethic, and wide-ranging contributions to our team’s success throughout {year}.
+
+Your attention to detail and commitment to seeing work through have made a lasting difference to what we build. We sincerely appreciate your efforts and look forward to even greater achievements in the coming year.`],
+  ['tests', 'Commitment to quality', `In recognition of your commitment to quality, precision, and high standards throughout {year}.
+
+Your careful approach and technical discipline have strengthened our work and the confidence we place in it. We sincerely appreciate your dedication and look forward to our continued collaboration and success in the coming year.`],
+  ['cleanups', 'Technical craftsmanship', `In recognition of your technical craftsmanship, thoughtful improvements, and lasting contributions to our work throughout {year}.
+
+Your care for clarity and long-term quality has given our team a stronger foundation to build on. We sincerely appreciate your efforts and look forward to our continued collaboration in the coming year.`],
+  ['docs', 'Knowledge sharing', `In recognition of your generosity in sharing knowledge, your clear communication, and your support for the team throughout {year}.
+
+Your commitment to helping others understand and build on our work has made us stronger together. We sincerely appreciate your efforts and look forward to our continued success in the coming year.`],
+];
+// The ready-made messages for one year: [statistic, label, text].
+const readyMade = (year) => GENERIC.map(([key, label, text]) => [key, label, text.replaceAll('{year}', year)]);
 const months = 'January February March April May June July August September October November December'.split(' ');
 
 // Phrase the specific contribution as an action. Avoid inferring customer impact from Git.
@@ -109,4 +146,4 @@ function general(first, year) {
   };
 }
 
-module.exports = { TONES, CATEGORY_TONE, OPENINGS, actions, wordings, general };
+module.exports = { TONES, CATEGORY_TONE, OPENINGS, TITLES, GENERIC, readyMade, actions, wordings, general };
