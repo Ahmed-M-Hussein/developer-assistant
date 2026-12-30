@@ -137,6 +137,8 @@
           <svg aria-hidden="true"><use id="bannerIcon" href="#i-check"/></svg><p id="bannerText"></p>
         </div>
 
+        <p class="field-info" id="aiReport" hidden>AI worked on this run and can make mistakes. Check its changes. <a href="https://github.com/Ahmed-M-Hussein/developer-assistant/issues/new?title=Release%20Merger%3A%20AI%20output%20report&amp;body=What%20was%20wrong%20with%20the%20AI%20output%3F%0A%0A%0AProvider%20and%20model%3A%0A%0AIssues%20are%20public.%20Leave%20out%20private%20code%2C%20keys%20and%20personal%20information." target="_blank" rel="noreferrer">Report AI output</a></p>
+
         <section class="card order-card" aria-labelledby="orderTitle">
           <div class="card-heading">
             <svg aria-hidden="true"><use href="#i-list"/></svg>
@@ -261,6 +263,7 @@
           <textarea id="aiCommit" class="short" aria-describedby="aiCommitInfo" spellcheck="false"></textarea>
           <p class="field-info" id="aiCommitInfo">Placeholders: {branch} {release} {files} {provider} {model}. Leave empty for Git's default. <button class="text-button" type="button" id="aiCommitReset">Reset to default</button></p>
         </div>
+        <p class="field-info">AI can make mistakes. If its output is wrong or inappropriate, tell the developer. <a href="https://github.com/Ahmed-M-Hussein/developer-assistant/issues/new?title=Release%20Merger%3A%20AI%20output%20report&amp;body=What%20was%20wrong%20with%20the%20AI%20output%3F%0A%0A%0AProvider%20and%20model%3A%0A%0AIssues%20are%20public.%20Leave%20out%20private%20code%2C%20keys%20and%20personal%20information." target="_blank" rel="noreferrer">Report AI output</a> (opens GitHub)</p>
         <p class="inline-error" id="aiError" role="alert" hidden></p>
       </div>
       <div class="dialog-footer">

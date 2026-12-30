@@ -25,6 +25,8 @@ These values are public in every published package. They are not secrets.
 
 ## Submission answers
 
+Draft listing text, screenshots and certification notes for each app are in [`listings/`](listings).
+
 - **Privacy policy URL:** `https://ahmed-m-hussein.github.io/developer-assistant/privacy.html`
 - **Description:** Release Merger and Team View need Git. Store policy 10.2.4 requires the description to begin with this: "Requires Git for Windows, installed separately and available on PATH."
 - **Why `runFullTrust`:** "This is a packaged Electron desktop (Win32) app. It needs full trust to run as a desktop process." For Release Merger and Team View add: "It also runs the user's installed Git on repositories the user selects."
