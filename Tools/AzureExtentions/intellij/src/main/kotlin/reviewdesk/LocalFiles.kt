@@ -3,17 +3,17 @@ package reviewdesk
 import com.google.gson.Gson
 import com.google.gson.JsonSyntaxException
 import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.application.ReadAction
-import com.intellij.openapi.fileChooser.FileChooserFactory
-import com.intellij.openapi.fileChooser.FileSaverDescriptor
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.openapi.ui.MessageType
+import com.intellij.openapi.util.Computable
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vcs.ProjectLevelVcsManager
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.wm.ToolWindowManager
+import com.intellij.openapi.wm.WindowManager
+import java.awt.FileDialog
 import java.io.IOException
 import java.net.URLDecoder
 import java.nio.file.Files
@@ -26,10 +26,10 @@ private class FileRequest(
 /** Opens the project's own copy of a repository file in the editor. */
 fun openLocalFile(project: Project, json: String): Reply = try {
     val request = Gson().fromJson(json, FileRequest::class.java) ?: throw IllegalArgumentException("Empty request.")
-    val roots = ReadAction.compute<List<Path>, RuntimeException> {
+    val roots = ApplicationManager.getApplication().runReadAction(Computable {
         val folders = ProjectLevelVcsManager.getInstance(project).allVcsRoots.map { it.path } + ProjectRootManager.getInstance(project).contentRoots
         folders.filter { it.isInLocalFileSystem }.map { it.toNioPath() } + listOfNotNull(project.basePath?.let { Path.of(it) })
-    }
+    })
     val path = findLocalFile(roots, request.repository.orEmpty(), request.paths.orEmpty())
     val file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(path) ?: throw IllegalArgumentException("The IDE cannot read $path.")
     ApplicationManager.getApplication().invokeLater(
@@ -47,8 +47,11 @@ fun saveFile(project: Project, json: String): Reply = try {
     val request = Gson().fromJson(json, FileRequest::class.java) ?: throw IllegalArgumentException("Empty request.")
     var target: Path? = null
     ApplicationManager.getApplication().invokeAndWait {
-        val dialog = FileChooserFactory.getInstance().createSaveFileDialog(FileSaverDescriptor("Export Settings", "", "json"), project)
-        target = dialog.save(Path.of(System.getProperty("user.home")), request.name)?.file?.toPath()
+        val dialog = FileDialog(WindowManager.getInstance().getFrame(project), "Export Settings", FileDialog.SAVE)
+        dialog.directory = System.getProperty("user.home")
+        dialog.file = request.name
+        dialog.isVisible = true // Waits for the user.
+        target = dialog.file?.let { Path.of(dialog.directory.orEmpty(), it) }
     }
     target?.let { Files.writeString(it, request.text.orEmpty()) }
     AzureClient.message(200, target?.toString().orEmpty())

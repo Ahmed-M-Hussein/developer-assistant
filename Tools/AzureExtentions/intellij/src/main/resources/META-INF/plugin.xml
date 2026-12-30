@@ -16,12 +16,15 @@
     <change-notes><![CDATA[
 <ul>
   <li>First version on JetBrains Marketplace</li>
+  <li>Works with IntelliJ 2026.2 and later, where the embedded browser is a separate plugin</li>
   <li>Your connection is kept after the IDE closes</li>
   <li>Export your settings from Settings | Export and import</li>
 </ul>
     ]]></change-notes>
     <depends>com.intellij.modules.platform</depends>
     <depends>com.intellij.modules.vcs</depends>
+    <!-- The embedded browser is a separate bundled plugin since 2026.2. Older IDEs do not know this name, so it is optional. -->
+    <depends optional="true" config-file="review-desk-jcef.xml">com.intellij.modules.jcef</depends>
     <extensions defaultExtensionNs="com.intellij">
         <toolWindow id="Review Desk" anchor="right" icon="AllIcons.Toolwindows.ToolWindowChanges" factoryClass="reviewdesk.ReviewDeskToolWindow"/>
     </extensions>

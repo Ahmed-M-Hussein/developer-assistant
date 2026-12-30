@@ -3,7 +3,6 @@ package reviewdesk
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.google.gson.JsonSyntaxException
-import com.intellij.credentialStore.CredentialAttributes
 import com.intellij.credentialStore.generateServiceName
 import com.intellij.ide.BrowserUtil
 import com.intellij.ide.passwordSafe.PasswordSafe
@@ -29,6 +28,7 @@ import org.cef.handler.CefJSDialogHandlerAdapter
 import org.cef.handler.CefLifeSpanHandlerAdapter
 import org.cef.handler.CefRequestHandlerAdapter
 import org.cef.handler.CefResourceHandler
+import org.cef.handler.CefResourceHandlerAdapter
 import org.cef.handler.CefResourceRequestHandler
 import org.cef.handler.CefResourceRequestHandlerAdapter
 import org.cef.misc.BoolRef
@@ -122,8 +122,11 @@ private class Requests(private val project: Project) : CefRequestHandlerAdapter(
     }
 }
 
-/** Serves one page file, or passes one POST to [AzureClient] off the browser thread. */
-private class PluginResponse(private val project: Project) : CefResourceHandler {
+/**
+ * Serves one page file, or passes one POST to [AzureClient] off the browser thread.
+ * The adapter supplies the methods that 2026.2 added to the interface; they hand over to the ones here.
+ */
+private class PluginResponse(private val project: Project) : CefResourceHandlerAdapter() {
     @Volatile private var reply = AzureClient.message(500, "Review Desk could not handle this request.")
     private var offset = 0
 
@@ -218,7 +221,7 @@ private object SavedSettings {
 /** Tokens in the IDE's Password Safe, read once per IDE session. */
 private object SavedTokens : TokenStore {
     private val cache = ConcurrentHashMap<String, Optional<String>>()
-    private fun key(server: String) = CredentialAttributes(generateServiceName("Review Desk", server))
+    private fun key(server: String) = PasswordKey.of(generateServiceName("Review Desk", server))
 
     override fun get(server: String): String? =
         cache.computeIfAbsent(server) { Optional.ofNullable(PasswordSafe.instance.getPassword(key(it))) }.orElse(null)

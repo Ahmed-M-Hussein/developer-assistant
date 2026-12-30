@@ -1,0 +1,2 @@
+<!-- Empty: the dependency in plugin.xml only gives the plugin access to the embedded browser. -->
+<idea-plugin/>
