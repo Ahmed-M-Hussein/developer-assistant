@@ -1,0 +1,9 @@
+{
+  "publisher": "CN=4403F59D-CABA-40D1-AF0B-A8393941248F",
+  "publisherDisplayName": "AhmedMHussein",
+  "apps": {
+    "release-merger": { "name": "AhmedMHussein.ReleaseMerger", "displayName": "Release Merger", "protocol": "release-merger" },
+    "codepush-desk": { "name": "AhmedMHussein.CodePushDesk", "displayName": "CodePush Desk" },
+    "team-view": { "name": "AhmedMHussein.TeamViewforGit", "displayName": "Team View for Git", "exe": "Team View.exe" }
+  }
+}
